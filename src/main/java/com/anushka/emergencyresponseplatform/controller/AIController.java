@@ -4,6 +4,8 @@ import com.anushka.emergencyresponseplatform.service.AIOrchestrationService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/ai")
 public class AIController {
@@ -18,7 +20,7 @@ public class AIController {
     }
 
     @PostMapping("/analyze/{incidentId}")
-    public ResponseEntity<String> analyzeIncident(
+    public ResponseEntity<Map<String, Object>> analyzeIncident(
             @PathVariable Long incidentId) {
 
         return ResponseEntity.ok(

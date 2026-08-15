@@ -6,7 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/response")
+@RequestMapping("/api/response-plans")
 public class ResponsePlanningController {
 
     private final ResponsePlanningService responsePlanningService;
@@ -18,13 +18,33 @@ public class ResponsePlanningController {
                 responsePlanningService;
     }
 
-    @PostMapping("/plan/{incidentId}")
-    public ResponseEntity<ResponsePlan> createResponsePlan(
+    @GetMapping("/incident/{incidentId}")
+    public ResponseEntity<ResponsePlan> getPlan(
             @PathVariable Long incidentId) {
 
         return ResponseEntity.ok(
                 responsePlanningService
-                        .createPlan(incidentId)
+                        .getPlanByIncidentId(incidentId)
+        );
+    }
+
+    @PostMapping("/incident/{incidentId}/approve")
+    public ResponseEntity<ResponsePlan> approvePlan(
+            @PathVariable Long incidentId) {
+
+        return ResponseEntity.ok(
+                responsePlanningService
+                        .approvePlan(incidentId)
+        );
+    }
+
+    @PostMapping("/incident/{incidentId}/reject")
+    public ResponseEntity<ResponsePlan> rejectPlan(
+            @PathVariable Long incidentId) {
+
+        return ResponseEntity.ok(
+                responsePlanningService
+                        .rejectPlan(incidentId)
         );
     }
 }

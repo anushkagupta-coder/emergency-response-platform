@@ -31,7 +31,7 @@ public class AIOrchestrationService {
                 .build();
     }
 
-    public String analyzeIncident(Long incidentId) {
+    public Map<String, Object> analyzeIncident(Long incidentId) {
 
         // -----------------------------------------
         // 1. Verify incident exists
@@ -75,10 +75,10 @@ public class AIOrchestrationService {
         );
 
         // -----------------------------------------
-        // 4. Return AI response
+        // 4. Return actual Map
         // -----------------------------------------
 
-        return aiResponse.toString();
+        return aiResponse;
     }
 
     private void saveResponsePlan(
@@ -88,7 +88,7 @@ public class AIOrchestrationService {
         try {
 
             // -----------------------------------------
-            // Extract sections from AI response
+            // Extract AI sections
             // -----------------------------------------
 
             Map<String, Object> triage =
@@ -104,7 +104,7 @@ public class AIOrchestrationService {
                     aiResponse.get("conflicts");
 
             // -----------------------------------------
-            // Check if response plan already exists
+            // Check existing response plan
             // -----------------------------------------
 
             ResponsePlan responsePlan =
@@ -177,7 +177,7 @@ public class AIOrchestrationService {
             );
 
             // -----------------------------------------
-            // AI reasoning
+            // Reasoning
             // -----------------------------------------
 
             responsePlan.setReasoning(
@@ -271,10 +271,12 @@ public class AIOrchestrationService {
         }
 
         if (value != null) {
+
             try {
                 return Integer.parseInt(
                         value.toString()
                 );
+
             } catch (NumberFormatException ignored) {
             }
         }
