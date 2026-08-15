@@ -5,6 +5,7 @@ import com.anushka.emergencyresponseplatform.repository.EmergencyResourceReposit
 import com.anushka.emergencyresponseplatform.repository.HospitalRepository;
 import com.anushka.emergencyresponseplatform.repository.IncidentRepository;
 import org.springframework.stereotype.Service;
+import com.anushka.emergencyresponseplatform.repository.ResponsePlanRepository;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -17,17 +18,19 @@ public class ResponsePlanningService {
     private final HospitalRepository hospitalRepository;
     private final EmergencyResourceRepository resourceRepository;
     private final DispatchService dispatchService;
-
+    private final ResponsePlanRepository responsePlanRepository;
     public ResponsePlanningService(
             IncidentRepository incidentRepository,
             HospitalRepository hospitalRepository,
             EmergencyResourceRepository resourceRepository,
-            DispatchService dispatchService) {
+            DispatchService dispatchService,
+            ResponsePlanRepository responsePlanRepository) {
 
         this.incidentRepository = incidentRepository;
         this.hospitalRepository = hospitalRepository;
         this.resourceRepository = resourceRepository;
         this.dispatchService = dispatchService;
+        this.responsePlanRepository = responsePlanRepository;
     }
 
 
@@ -460,5 +463,51 @@ public class ResponsePlanningService {
 
 
         return EARTH_RADIUS * c;
+    }
+
+    public ResponsePlan getPlanByIncidentId(Long incidentId) {
+
+        return responsePlanRepository
+                .findByIncidentId(incidentId)
+                .orElseThrow(() ->
+                        new RuntimeException(
+                                "Response plan not found for incident: "
+                                        + incidentId
+                        )
+                );
+    }
+
+    public ResponsePlan approvePlan(Long incidentId) {
+
+        ResponsePlan plan = getPlanByIncidentId(incidentId);
+
+        if (plan.getStatus() != ResponsePlanStatus.READY_FOR_APPROVAL) {
+
+            throw new RuntimeException(
+                    "Only plans in READY_FOR_APPROVAL status can be approved"
+            );
+        }
+
+        plan.setStatus(ResponsePlanStatus.APPROVED);
+        plan.setUpdatedAt(java.time.LocalDateTime.now());
+
+        return responsePlanRepository.save(plan);
+    }
+
+    public ResponsePlan rejectPlan(Long incidentId) {
+
+        ResponsePlan plan = getPlanByIncidentId(incidentId);
+
+        if (plan.getStatus() != ResponsePlanStatus.READY_FOR_APPROVAL) {
+
+            throw new RuntimeException(
+                    "Only plans in READY_FOR_APPROVAL status can be rejected"
+            );
+        }
+
+        plan.setStatus(ResponsePlanStatus.REJECTED);
+        plan.setUpdatedAt(java.time.LocalDateTime.now());
+
+        return responsePlanRepository.save(plan);
     }
 }

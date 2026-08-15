@@ -3,6 +3,7 @@ package com.anushka.emergencyresponseplatform.service;
 import com.anushka.emergencyresponseplatform.model.*;
 import com.anushka.emergencyresponseplatform.repository.EmergencyResourceRepository;
 import com.anushka.emergencyresponseplatform.repository.IncidentRepository;
+import com.anushka.emergencyresponseplatform.repository.ResponsePlanRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
@@ -13,20 +14,30 @@ public class DispatchService {
 
     private final IncidentRepository incidentRepository;
     private final EmergencyResourceRepository resourceRepository;
+    private final ResponsePlanRepository responsePlanRepository;
 
     public DispatchService(
             IncidentRepository incidentRepository,
-            EmergencyResourceRepository resourceRepository) {
+            EmergencyResourceRepository resourceRepository,
+            ResponsePlanRepository responsePlanRepository) {
 
         this.incidentRepository = incidentRepository;
         this.resourceRepository = resourceRepository;
+        this.responsePlanRepository = responsePlanRepository;
     }
+
+    // =========================================================
+    // RECOMMEND BEST RESOURCE
+    // =========================================================
 
     public DispatchRecommendation recommendResource(Long incidentId) {
 
         Incident incident = incidentRepository.findById(incidentId)
                 .orElseThrow(() ->
-                        new RuntimeException("Incident not found"));
+                        new RuntimeException(
+                                "Incident not found with id: " + incidentId
+                        )
+                );
 
         List<EmergencyResource> resources =
                 resourceRepository.findByTypeAndStatus(
@@ -35,21 +46,166 @@ public class DispatchService {
                 );
 
         if (resources.isEmpty()) {
+
             throw new RuntimeException(
                     "No ambulances currently available"
             );
         }
 
         return resources.stream()
-                .map(resource -> calculateRecommendation(
-                        incident,
-                        resource
-                ))
-                .max(Comparator.comparing(
-                        DispatchRecommendation::getScore
-                ))
+                .map(resource ->
+                        calculateRecommendation(
+                                incident,
+                                resource
+                        )
+                )
+                .max(
+                        Comparator.comparing(
+                                DispatchRecommendation::getScore
+                        )
+                )
                 .orElseThrow();
     }
+
+
+    // =========================================================
+    // ACTUAL DISPATCH
+    // =========================================================
+
+    public EmergencyResource dispatchResource(Long incidentId) {
+
+        // -----------------------------------------------------
+        // 1. Find incident
+        // -----------------------------------------------------
+
+        Incident incident =
+                incidentRepository.findById(incidentId)
+                        .orElseThrow(() ->
+                                new RuntimeException(
+                                        "Incident not found with id: "
+                                                + incidentId
+                                )
+                        );
+
+
+        // -----------------------------------------------------
+        // 2. Find response plan
+        // -----------------------------------------------------
+
+        ResponsePlan responsePlan =
+                responsePlanRepository
+                        .findByIncidentId(incidentId)
+                        .orElseThrow(() ->
+                                new RuntimeException(
+                                        "Response plan not found for incident: "
+                                                + incidentId
+                                )
+                        );
+
+
+        // -----------------------------------------------------
+        // 3. Check approval
+        // -----------------------------------------------------
+
+        if (responsePlan.getStatus()
+                != ResponsePlanStatus.APPROVED) {
+
+            throw new RuntimeException(
+                    "Response plan must be APPROVED before dispatch"
+            );
+        }
+
+
+        // -----------------------------------------------------
+        // 4. Get selected resource
+        // -----------------------------------------------------
+
+        String selectedResource =
+                responsePlan.getSelectedResource();
+
+        if (selectedResource == null ||
+                selectedResource.isBlank()) {
+
+            throw new RuntimeException(
+                    "No resource selected in response plan"
+            );
+        }
+
+
+        // -----------------------------------------------------
+        // 5. Find resource
+        // -----------------------------------------------------
+
+        EmergencyResource resource =
+                resourceRepository.findAll()
+                        .stream()
+                        .filter(r ->
+                                selectedResource.equals(
+                                        r.getResourceCode()
+                                )
+                        )
+                        .findFirst()
+                        .orElseThrow(() ->
+                                new RuntimeException(
+                                        "Selected resource not found: "
+                                                + selectedResource
+                                )
+                        );
+
+
+        // -----------------------------------------------------
+        // 6. Check resource availability
+        // -----------------------------------------------------
+
+        if (resource.getStatus()
+                != ResourceStatus.AVAILABLE) {
+
+            throw new RuntimeException(
+                    "Resource "
+                            + resource.getResourceCode()
+                            + " is not available. Current status: "
+                            + resource.getStatus()
+            );
+        }
+
+
+        // -----------------------------------------------------
+        // 7. Dispatch resource
+        // -----------------------------------------------------
+
+        resource.setStatus(
+                ResourceStatus.DISPATCHED
+        );
+
+        resourceRepository.save(resource);
+
+
+        // -----------------------------------------------------
+        // 8. Update incident status
+        // -----------------------------------------------------
+
+        incident.setStatus(
+                IncidentStatus.DISPATCHED
+        );
+
+        incidentRepository.save(incident);
+
+
+        System.out.println(
+                "🚑 Resource "
+                        + resource.getResourceCode()
+                        + " dispatched for incident "
+                        + incidentId
+        );
+
+
+        return resource;
+    }
+
+
+    // =========================================================
+    // RECOMMENDATION CALCULATION
+    // =========================================================
 
     private DispatchRecommendation calculateRecommendation(
             Incident incident,
@@ -83,8 +239,11 @@ public class DispatchService {
                 == Severity.CRITICAL) {
 
             if (resource.isMedicalEquipment()) {
+
                 score += 40;
+
             } else {
+
                 score -= 30;
             }
         }
@@ -100,6 +259,11 @@ public class DispatchService {
                 reason
         );
     }
+
+
+    // =========================================================
+    // DISTANCE
+    // =========================================================
 
     private double calculateDistance(
             double lat1,
@@ -119,10 +283,18 @@ public class DispatchService {
                 Math.sin(latDistance / 2)
                         * Math.sin(latDistance / 2)
                         +
-                        Math.cos(Math.toRadians(lat1))
-                                * Math.cos(Math.toRadians(lat2))
-                                * Math.sin(lonDistance / 2)
-                                * Math.sin(lonDistance / 2);
+                        Math.cos(
+                                Math.toRadians(lat1)
+                        )
+                                * Math.cos(
+                                Math.toRadians(lat2)
+                        )
+                                * Math.sin(
+                                lonDistance / 2
+                        )
+                                * Math.sin(
+                                lonDistance / 2
+                        );
 
         double c =
                 2 * Math.atan2(
