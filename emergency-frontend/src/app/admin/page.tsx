@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-
 interface Incident {
     id: number;
     type: string;
@@ -91,7 +90,10 @@ export default function AdminPage() {
 
     const [incidents, setIncidents] = useState<Incident[]>([]);
     const [loading, setLoading] = useState(true);
-    const [resources, setResources] = useState<EmergencyResource[]>([]);
+
+    const [resources, setResources] =
+        useState<EmergencyResource[]>([]);
+
     const [analyzingId, setAnalyzingId] =
         useState<number | null>(null);
 
@@ -107,6 +109,30 @@ export default function AdminPage() {
     const [dispatchedResources, setDispatchedResources] =
         useState<Record<number, DispatchedResource>>({});
 
+
+    // =====================================================
+    // RESOURCE MANAGEMENT STATE
+    // =====================================================
+
+    const [showAddResource, setShowAddResource] =
+        useState(false);
+
+    const [resourceLoading, setResourceLoading] =
+        useState(false);
+
+    const [resourceActionId, setResourceActionId] =
+        useState<number | null>(null);
+
+    const [newResource, setNewResource] = useState({
+        resourceCode: "",
+        type: "AMBULANCE",
+        capacity: 4,
+        medicalEquipment: true,
+        latitude: 18.4635,
+        longitude: 73.8376,
+    });
+
+
     // =====================================================
     // FETCH INCIDENTS
     // =====================================================
@@ -117,10 +143,9 @@ export default function AdminPage() {
 
             setLoading(true);
 
-            const response =
-                await authFetch(
-                    "http://localhost:8080/api/incidents"
-                );
+            const response = await authFetch(
+                "http://localhost:8080/api/incidents"
+            );
 
             if (!response.ok) {
                 throw new Error(
@@ -128,8 +153,7 @@ export default function AdminPage() {
                 );
             }
 
-            const data =
-                await response.json();
+            const data = await response.json();
 
             setIncidents(data);
 
@@ -146,21 +170,20 @@ export default function AdminPage() {
         }
     };
 
-// =====================================================
-// FETCH EMERGENCY RESOURCES
-// =====================================================
+
+    // =====================================================
+    // FETCH EMERGENCY RESOURCES
+    // =====================================================
 
     const fetchResources = async () => {
 
         try {
 
-            const response =
-                await authFetch(
-                    "http://localhost:8080/api/resources"
-                );
+            const response = await authFetch(
+                "http://localhost:8080/api/resources"
+            );
 
             if (!response.ok) {
-
                 throw new Error(
                     `Failed to fetch resources: ${response.status}`
                 );
@@ -180,80 +203,346 @@ export default function AdminPage() {
         }
     };
 
-// =====================================================
-// FETCH SAVED RESPONSE PLANS
-// =====================================================
+
+    // =====================================================
+    // ADD RESOURCE
+    // =====================================================
+
+    const addResource = async () => {
+
+        try {
+
+            if (!newResource.resourceCode.trim()) {
+                alert("Please enter a resource code.");
+                return;
+            }
+
+            setResourceLoading(true);
+
+            const response = await authFetch(
+                "http://localhost:8080/api/resources",
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+
+                    body: JSON.stringify({
+                        resourceCode:
+                            newResource.resourceCode.trim(),
+
+                        type:
+                        newResource.type,
+
+                        capacity:
+                            Number(newResource.capacity),
+
+                        medicalEquipment:
+                        newResource.medicalEquipment,
+
+                        latitude:
+                            Number(newResource.latitude),
+
+                        longitude:
+                            Number(newResource.longitude),
+                    }),
+                }
+            );
+
+            if (!response.ok) {
+
+                const errorText =
+                    await response.text();
+
+                throw new Error(
+                    errorText ||
+                    `Failed to add resource: ${response.status}`
+                );
+            }
+
+            const createdResource =
+                await response.json();
+
+            setResources(
+                previous => [
+                    ...previous,
+                    createdResource
+                ]
+            );
+
+            setNewResource({
+                resourceCode: "",
+                type: "AMBULANCE",
+                capacity: 4,
+                medicalEquipment: true,
+                latitude: 18.4635,
+                longitude: 73.8376,
+            });
+
+            setShowAddResource(false);
+
+            alert(
+                `✅ ${createdResource.resourceCode} added successfully!`
+            );
+
+        } catch (error) {
+
+            console.error(
+                "Add resource error:",
+                error
+            );
+
+            alert(
+                "❌ Failed to add resource."
+            );
+
+        } finally {
+
+            setResourceLoading(false);
+        }
+    };
+
+
+    // =====================================================
+    // CHANGE RESOURCE STATUS
+    // =====================================================
+
+    const updateResourceStatus = async (
+        resourceId: number,
+        currentStatus: string
+    ) => {
+
+        try {
+
+            setResourceActionId(resourceId);
+
+            const newStatus =
+                currentStatus === "AVAILABLE"
+                    ? "DISPATCHED"
+                    : "AVAILABLE";
+
+            const response = await authFetch(
+                `http://localhost:8080/api/resources/${resourceId}/status?status=${newStatus}`,
+                {
+                    method: "PUT",
+                }
+            );
+
+            if (!response.ok) {
+
+                const errorText =
+                    await response.text();
+
+                throw new Error(
+                    errorText ||
+                    `Failed to update resource: ${response.status}`
+                );
+            }
+
+            const updatedResource =
+                await response.json();
+
+            setResources(
+                previous =>
+                    previous.map(resource =>
+                        resource.id === resourceId
+                            ? updatedResource
+                            : resource
+                    )
+            );
+
+            alert(
+                `✅ ${updatedResource.resourceCode} is now ${updatedResource.status}`
+            );
+
+        } catch (error) {
+
+            console.error(
+                "Status update error:",
+                error
+            );
+
+            alert(
+                "❌ Failed to update resource status."
+            );
+
+        } finally {
+
+            setResourceActionId(null);
+        }
+    };
+
+
+    // =====================================================
+    // DELETE RESOURCE
+    // =====================================================
+
+    const deleteResource = async (
+        resource: EmergencyResource
+    ) => {
+
+        const confirmed =
+            window.confirm(
+                `Are you sure you want to delete ${resource.resourceCode}?`
+            );
+
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+
+            setResourceActionId(resource.id);
+
+            const response = await authFetch(
+                `http://localhost:8080/api/resources/${resource.id}`,
+                {
+                    method: "DELETE",
+                }
+            );
+
+            if (!response.ok) {
+
+                const errorText =
+                    await response.text();
+
+                throw new Error(
+                    errorText ||
+                    `Failed to delete resource: ${response.status}`
+                );
+            }
+
+            setResources(
+                previous =>
+                    previous.filter(
+                        item =>
+                            item.id !== resource.id
+                    )
+            );
+
+            alert(
+                `🗑️ ${resource.resourceCode} deleted successfully.`
+            );
+
+        } catch (error) {
+
+            console.error(
+                "Delete resource error:",
+                error
+            );
+
+            alert(
+                "❌ Failed to delete resource."
+            );
+
+        } finally {
+
+            setResourceActionId(null);
+        }
+    };
+
+
+    // =====================================================
+    // FETCH SAVED RESPONSE PLANS
+    // =====================================================
 
     const fetchResponsePlans = async (
         incidentList: Incident[],
         resourceList: EmergencyResource[]
     ) => {
 
-        const restoredPlans: Record<number, AIResult> = {};
-        const restoredDispatches: Record<number, DispatchedResource> = {};
+        const restoredPlans:
+            Record<number, AIResult> = {};
+
+        const restoredDispatches:
+            Record<number, DispatchedResource> = {};
 
         for (const incident of incidentList) {
 
             try {
 
-                const response = await authFetch(
-                    `http://localhost:8080/api/response-plans/incident/${incident.id}`
-                );
+                const response =
+                    await authFetch(
+                        `http://localhost:8080/api/response-plans/incident/${incident.id}`
+                    );
 
-                // Incident may not have a response plan yet
                 if (!response.ok) {
                     continue;
                 }
 
-                const plan = await response.json();
-
-                // Convert backend ResponsePlan
-                // into the AIResult structure used by the frontend
+                const plan =
+                    await response.json();
 
                 let conflicts: string[] = [];
 
                 if (plan.conflicts) {
+
                     try {
-                        conflicts = JSON.parse(plan.conflicts);
+
+                        conflicts =
+                            JSON.parse(
+                                plan.conflicts
+                            );
+
                     } catch {
+
                         conflicts = [];
                     }
                 }
 
                 restoredPlans[incident.id] = {
 
-                    incident_id: incident.id,
+                    incident_id:
+                    incident.id,
 
-                    status: plan.status,
+                    status:
+                    plan.status,
 
                     triage: {
-                        severity: plan.severity,
-                        priority_score: plan.priorityScore,
-                        people_at_risk: incident.peopleAffected,
-                        reasoning: plan.reasoning
+
+                        severity:
+                        plan.severity,
+
+                        priority_score:
+                        plan.priorityScore,
+
+                        people_at_risk:
+                        incident.peopleAffected,
+
+                        reasoning:
+                        plan.reasoning
                     },
 
                     resource: {
-                        selected_resource: plan.selectedResource,
-                        reasoning: plan.reasoning
+
+                        selected_resource:
+                        plan.selectedResource,
+
+                        reasoning:
+                        plan.reasoning
                     },
 
                     hospital: {
-                        selected_hospital: plan.selectedHospital,
-                        reasoning: plan.reasoning
+
+                        selected_hospital:
+                        plan.selectedHospital,
+
+                        reasoning:
+                        plan.reasoning
                     },
 
-                    conflicts: conflicts,
+                    conflicts,
 
                     response_plan: {
-                        status: plan.status
+
+                        status:
+                        plan.status
                     }
                 };
 
 
-                // =================================================
-                // RESTORE DISPATCHED RESOURCE
-                // =================================================
+                // Restore dispatched resource
 
                 if (
                     plan.selectedResource &&
@@ -262,21 +551,38 @@ export default function AdminPage() {
 
                     const resource =
                         resourceList.find(
-                            (item) =>
+                            item =>
                                 item.resourceCode ===
                                 plan.selectedResource
                         );
 
                     if (resource) {
 
-                        restoredDispatches[incident.id] = {
-                            id: resource.id,
-                            resourceCode: resource.resourceCode,
-                            type: resource.type,
-                            status: resource.status,
-                            latitude: resource.latitude,
-                            longitude: resource.longitude,
-                            capacity: resource.capacity,
+                        restoredDispatches[
+                            incident.id
+                            ] = {
+
+                            id:
+                            resource.id,
+
+                            resourceCode:
+                            resource.resourceCode,
+
+                            type:
+                            resource.type,
+
+                            status:
+                            resource.status,
+
+                            latitude:
+                            resource.latitude,
+
+                            longitude:
+                            resource.longitude,
+
+                            capacity:
+                            resource.capacity,
+
                             medicalEquipment:
                             resource.medicalEquipment
                         };
@@ -291,26 +597,38 @@ export default function AdminPage() {
             }
         }
 
-        setAiResults(restoredPlans);
-        setDispatchedResources(restoredDispatches);
+        setAiResults(
+            restoredPlans
+        );
+
+        setDispatchedResources(
+            restoredDispatches
+        );
     };
+
+
     // =====================================================
-// LOAD ALL DASHBOARD DATA
-// =====================================================
+    // LOAD ALL DASHBOARD DATA
+    // =====================================================
 
     useEffect(() => {
 
         const loadData = async () => {
 
-            const token = localStorage.getItem("token");
-            const role = localStorage.getItem("role");
+            const token =
+                localStorage.getItem("token");
+
+            const role =
+                localStorage.getItem("role");
 
             if (!token) {
+
                 router.replace("/login");
                 return;
             }
 
             if (role !== "ADMIN") {
+
                 router.replace("/user");
                 return;
             }
@@ -319,49 +637,67 @@ export default function AdminPage() {
 
                 setLoading(true);
 
-                const incidentsResponse = await authFetch(
-                    "http://localhost:8080/api/incidents"
-                );
+                const incidentsResponse =
+                    await authFetch(
+                        "http://localhost:8080/api/incidents"
+                    );
 
                 if (
                     incidentsResponse.status === 401 ||
                     incidentsResponse.status === 403
                 ) {
+
                     localStorage.clear();
+
                     router.replace("/login");
+
                     return;
                 }
 
                 if (!incidentsResponse.ok) {
-                    throw new Error("Failed to fetch incidents");
+                    throw new Error(
+                        "Failed to fetch incidents"
+                    );
                 }
 
                 const incidentData =
                     await incidentsResponse.json();
 
-                setIncidents(incidentData);
-
-                const resourcesResponse = await authFetch(
-                    "http://localhost:8080/api/resources"
+                setIncidents(
+                    incidentData
                 );
+
+
+                const resourcesResponse =
+                    await authFetch(
+                        "http://localhost:8080/api/resources"
+                    );
 
                 if (
                     resourcesResponse.status === 401 ||
                     resourcesResponse.status === 403
                 ) {
+
                     localStorage.clear();
+
                     router.replace("/login");
+
                     return;
                 }
 
                 if (!resourcesResponse.ok) {
-                    throw new Error("Failed to fetch resources");
+                    throw new Error(
+                        "Failed to fetch resources"
+                    );
                 }
 
                 const resourceData =
                     await resourcesResponse.json();
 
-                setResources(resourceData);
+                setResources(
+                    resourceData
+                );
+
 
                 await fetchResponsePlans(
                     incidentData,
@@ -374,8 +710,11 @@ export default function AdminPage() {
                     error instanceof Error &&
                     error.message === "AUTH_REQUIRED"
                 ) {
+
                     localStorage.clear();
+
                     router.replace("/login");
+
                     return;
                 }
 
@@ -393,6 +732,7 @@ export default function AdminPage() {
         loadData();
 
     }, [router]);
+
 
     // =====================================================
     // SEVERITY CLASS
@@ -427,7 +767,9 @@ export default function AdminPage() {
 
             try {
 
-                setAnalyzingId(incidentId);
+                setAnalyzingId(
+                    incidentId
+                );
 
                 const response =
                     await authFetch(
@@ -437,19 +779,12 @@ export default function AdminPage() {
                         }
                     );
 
-
                 if (!response.ok) {
 
                     throw new Error(
                         `AI analysis failed: ${response.status}`
                     );
                 }
-
-
-                /*
-                 * Backend may return JSON or a JSON string.
-                 * Handle both safely.
-                 */
 
                 const text =
                     await response.text();
@@ -458,28 +793,26 @@ export default function AdminPage() {
 
                 try {
 
-                    data = JSON.parse(text);
+                    data =
+                        JSON.parse(text);
 
                 } catch {
 
-                    /*
-                     * If Spring returned a string,
-                     * try parsing the string itself.
-                     */
-
-                    data = JSON.parse(
-                        text.replace(/^"|"$/g, "")
-                    );
+                    data =
+                        JSON.parse(
+                            text.replace(
+                                /^"|"$/g,
+                                ""
+                            )
+                        );
                 }
 
-
                 setAiResults(
-                    (previous) => ({
+                    previous => ({
                         ...previous,
                         [incidentId]: data,
                     })
                 );
-
 
             } catch (error) {
 
@@ -511,8 +844,9 @@ export default function AdminPage() {
 
             try {
 
-                setActionId(incidentId);
-
+                setActionId(
+                    incidentId
+                );
 
                 const response =
                     await authFetch(
@@ -522,18 +856,12 @@ export default function AdminPage() {
                         }
                     );
 
-
                 if (!response.ok) {
 
                     throw new Error(
                         `Failed to ${action} plan: ${response.status}`
                     );
                 }
-
-
-                /*
-                 * Backend may return the complete ResponsePlan.
-                 */
 
                 const text =
                     await response.text();
@@ -544,7 +872,8 @@ export default function AdminPage() {
 
                     try {
 
-                        result = JSON.parse(text);
+                        result =
+                            JSON.parse(text);
 
                     } catch {
 
@@ -552,45 +881,51 @@ export default function AdminPage() {
                     }
                 }
 
-
                 const newStatus =
                     result?.status ||
-                    (action === "approve"
-                        ? "APPROVED"
-                        : "REJECTED");
+                    (
+                        action === "approve"
+                            ? "APPROVED"
+                            : "REJECTED"
+                    );
 
 
-                // Update UI immediately
                 setAiResults(
-                    (previous) => {
+                    previous => {
 
                         const current =
-                            previous[incidentId];
+                            previous[
+                                incidentId
+                                ];
 
                         return {
+
                             ...previous,
 
                             [incidentId]: {
+
                                 ...current,
 
-                                status: newStatus,
+                                status:
+                                newStatus,
 
                                 response_plan: {
+
                                     ...(current?.response_plan || {}),
-                                    status: newStatus,
+
+                                    status:
+                                    newStatus,
                                 },
                             },
                         };
                     }
                 );
 
-
                 alert(
                     action === "approve"
                         ? "✅ Response plan approved!"
                         : "❌ Response plan rejected!"
                 );
-
 
             } catch (error) {
 
@@ -608,16 +943,20 @@ export default function AdminPage() {
                 setActionId(null);
             }
         };
-// =====================================================
-// DISPATCH RESOURCE
-// =====================================================
+
+
+    // =====================================================
+    // DISPATCH RESOURCE FOR INCIDENT
+    // =====================================================
 
     const dispatchResource =
         async (incidentId: number) => {
 
             try {
 
-                setDispatchingId(incidentId);
+                setDispatchingId(
+                    incidentId
+                );
 
                 const response =
                     await authFetch(
@@ -638,31 +977,38 @@ export default function AdminPage() {
                     );
                 }
 
-                const resource: DispatchedResource =
+                const resource:
+                    DispatchedResource =
                     await response.json();
 
-                // Save dispatched resource in UI
+
                 setDispatchedResources(
-                    (previous) => ({
+                    previous => ({
                         ...previous,
-                        [incidentId]: resource,
+                        [incidentId]:
+                        resource,
                     })
                 );
 
-                // Update incident status in UI
+
                 setIncidents(
-                    (previous) =>
-                        previous.map((incident) =>
-                            incident.id === incidentId
-                                ? {
-                                    ...incident,
-                                    status: "DISPATCHED",
-                                }
-                                : incident
+                    previous =>
+                        previous.map(
+                            incident =>
+                                incident.id ===
+                                incidentId
+                                    ? {
+                                        ...incident,
+                                        status:
+                                            "DISPATCHED",
+                                    }
+                                    : incident
                         )
                 );
-                // Refresh resource statuses
+
+
                 await fetchResources();
+
 
                 alert(
                     `🚑 ${resource.resourceCode} dispatched successfully!`
@@ -685,6 +1031,7 @@ export default function AdminPage() {
             }
         };
 
+
     // =====================================================
     // GET CURRENT PLAN STATUS
     // =====================================================
@@ -693,7 +1040,9 @@ export default function AdminPage() {
         (incidentId: number) => {
 
             const result =
-                aiResults[incidentId];
+                aiResults[
+                    incidentId
+                    ];
 
             return (
                 result?.response_plan?.status ||
@@ -704,12 +1053,65 @@ export default function AdminPage() {
 
 
     // =====================================================
+    // RESOURCE COUNTS
+    // =====================================================
+
+    const availableCount =
+        resources.filter(
+            resource =>
+                resource.status ===
+                "AVAILABLE"
+        ).length;
+
+    const dispatchedCount =
+        resources.filter(
+            resource =>
+                resource.status ===
+                "DISPATCHED"
+        ).length;
+
+    const ambulanceCount =
+        resources.filter(
+            resource =>
+                resource.type ===
+                "AMBULANCE"
+        ).length;
+
+    const policeCount =
+        resources.filter(
+            resource =>
+                resource.type ===
+                "POLICE_UNIT"
+        ).length;
+
+    const fireBrigadeCount =
+        resources.filter(
+            resource =>
+                resource.type ===
+                "FIRE_TRUCK"
+        ).length;
+
+    // =====================================================
     // PAGE
     // =====================================================
 
     return (
 
         <main className="dashboard">
+
+            <style jsx global>{`
+                html {
+                    scroll-behavior: smooth;
+                    scroll-padding-top: 24px;
+                }
+
+                .sidebar nav a {
+                    display: flex;
+                    align-items: center;
+                    text-decoration: none;
+                    cursor: pointer;
+                }
+            `}</style>
 
             {/* =================================================
                 SIDEBAR
@@ -732,23 +1134,34 @@ export default function AdminPage() {
 
                 <nav>
 
-                    <a className="active">
+                    <a
+                        href="#dashboard"
+                        className="active"
+                    >
                         📊 Dashboard
                     </a>
 
-                    <a>
+                    <a
+                        href="#incidents"
+                    >
                         🚨 Incidents
                     </a>
 
-                    <a>
+                    <a
+                        href="#resources"
+                    >
                         🚑 Resources
                     </a>
 
-                    <a>
+                    <a
+                        href="#resources"
+                    >
                         🏥 Hospitals
                     </a>
 
-                    <a>
+                    <a
+                        href="#ai-response-plans"
+                    >
                         🤖 AI Response Plans
                     </a>
 
@@ -819,7 +1232,7 @@ export default function AdminPage() {
                     STAT CARDS
                 ================================================= */}
 
-                <section className="stats">
+                <section id="dashboard" className="stats">
 
 
                     <div className="stat-card">
@@ -859,9 +1272,11 @@ export default function AdminPage() {
 
                                 {
                                     incidents.filter(
-                                        (i) =>
-                                            i.severity === "CRITICAL" ||
-                                            i.severity === "HIGH"
+                                        i =>
+                                            i.severity ===
+                                            "CRITICAL" ||
+                                            i.severity ===
+                                            "HIGH"
                                     ).length
                                 }
 
@@ -888,7 +1303,10 @@ export default function AdminPage() {
 
                                 {
                                     incidents.reduce(
-                                        (total, incident) =>
+                                        (
+                                            total,
+                                            incident
+                                        ) =>
                                             total +
                                             incident.peopleAffected,
                                         0
@@ -926,10 +1344,11 @@ export default function AdminPage() {
 
 
                 {/* =================================================
-                    RESOURCES
+                    RESOURCE MANAGEMENT
                 ================================================= */}
 
-                <section className="resource-section">
+                <section id="resources" className="resource-section">
+
 
                     <div className="section-header">
 
@@ -944,101 +1363,828 @@ export default function AdminPage() {
                             </h2>
 
                             <p>
-                                Monitor emergency response units and their current availability.
+                                Add, dispatch and manage emergency response units.
                             </p>
 
                         </div>
 
-                        <button
-                            className="refresh-button"
-                            onClick={fetchResources}
+
+                        <div
+                            style={{
+                                display: "flex",
+                                gap: "10px",
+                                alignItems: "center",
+                                flexWrap: "wrap"
+                            }}
                         >
-                            ↻ Refresh
-                        </button>
+
+                            <button
+                                className="refresh-button"
+                                onClick={fetchResources}
+                            >
+                                ↻ Refresh
+                            </button>
+
+                            <button
+                                onClick={() =>
+                                    setShowAddResource(
+                                        previous =>
+                                            !previous
+                                    )
+                                }
+                                style={{
+                                    padding: "11px 18px",
+                                    border: "none",
+                                    borderRadius: "9px",
+                                    background: "#2563eb",
+                                    color: "white",
+                                    fontWeight: "700",
+                                    cursor: "pointer"
+                                }}
+                            >
+                                + Add Resource
+                            </button>
+
+                        </div>
 
                     </div>
 
 
-                    <div className="resource-grid">
+                    {/* =================================================
+    RESOURCE SUMMARY
+================================================= */}
 
-                        {resources.map((resource) => (
+                    <div
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+                            gap: "12px",
+                            marginBottom: "20px"
+                        }}
+                    >
+
+                        {/* AVAILABLE */}
+
+                        <div
+                            style={{
+                                padding: "16px",
+                                borderRadius: "12px",
+                                background: "rgba(34,197,94,0.08)",
+                                border: "1px solid rgba(34,197,94,0.2)"
+                            }}
+                        >
+                            <small>AVAILABLE</small>
+
+                            <h2
+                                style={{
+                                    color: "#22c55e",
+                                    margin: "5px 0 0"
+                                }}
+                            >
+                                {availableCount}
+                            </h2>
+                        </div>
+
+
+                        {/* DISPATCHED */}
+
+                        <div
+                            style={{
+                                padding: "16px",
+                                borderRadius: "12px",
+                                background: "rgba(37,99,235,0.08)",
+                                border: "1px solid rgba(37,99,235,0.2)"
+                            }}
+                        >
+                            <small>DISPATCHED</small>
+
+                            <h2
+                                style={{
+                                    color: "#60a5fa",
+                                    margin: "5px 0 0"
+                                }}
+                            >
+                                {dispatchedCount}
+                            </h2>
+                        </div>
+
+
+                        {/* AMBULANCES */}
+
+                        <div
+                            style={{
+                                padding: "16px",
+                                borderRadius: "12px",
+                                background: "rgba(245,158,11,0.08)",
+                                border: "1px solid rgba(245,158,11,0.2)"
+                            }}
+                        >
+                            <small>AMBULANCES</small>
+
+                            <h2
+                                style={{
+                                    color: "#f59e0b",
+                                    margin: "5px 0 0"
+                                }}
+                            >
+                                {ambulanceCount}
+                            </h2>
+                        </div>
+
+
+                        {/* POLICE */}
+
+                        <div
+                            style={{
+                                padding: "16px",
+                                borderRadius: "12px",
+                                background: "rgba(168,85,247,0.08)",
+                                border: "1px solid rgba(168,85,247,0.2)"
+                            }}
+                        >
+                            <small>POLICE UNITS</small>
+
+                            <h2
+                                style={{
+                                    color: "#a855f7",
+                                    margin: "5px 0 0"
+                                }}
+                            >
+                                {policeCount}
+                            </h2>
+                        </div>
+
+
+                        {/* FIRE BRIGADES */}
+
+                        <div
+                            style={{
+                                padding: "16px",
+                                borderRadius: "12px",
+                                background: "rgba(239,68,68,0.08)",
+                                border: "1px solid rgba(239,68,68,0.2)"
+                            }}
+                        >
+                            <small>FIRE BRIGADES</small>
+
+                            <h2
+                                style={{
+                                    color: "#ef4444",
+                                    margin: "5px 0 0"
+                                }}
+                            >
+                                {fireBrigadeCount}
+                            </h2>
+                        </div>
+
+                    </div>
+
+
+                    {/* =================================================
+                        ADD RESOURCE FORM
+                    ================================================= */}
+
+                    {showAddResource && (
+
+                        <div
+                            style={{
+                                marginBottom: "25px",
+                                padding: "22px",
+                                borderRadius: "14px",
+                                background:
+                                    "#111827",
+                                border:
+                                    "1px solid #263247"
+                            }}
+                        >
 
                             <div
-                                className="resource-card"
-                                key={resource.id}
+                                style={{
+                                    display: "flex",
+                                    justifyContent:
+                                        "space-between",
+                                    alignItems:
+                                        "center",
+                                    marginBottom:
+                                        "20px"
+                                }}
                             >
 
-                                <div className="resource-header">
+                                <div>
 
-                                    <div>
-
-                                        <div className="resource-icon">
-                                            {resource.type === "AMBULANCE"
-                                                ? "🚑"
-                                                : resource.type === "POLICE_UNIT"
-                                                    ? "👮"
-                                                    : "🚒"}
-                                        </div>
-
-                                        <div className="resource-code">
-                                            {resource.resourceCode}
-                                        </div>
-
-                                        <div className="resource-type">
-                                            {resource.type.replace("_", " ")}
-                                        </div>
-
-                                    </div>
-
-                                    <span
-                                        className={`resource-status ${resource.status.toLowerCase()}`}
+                                    <h3
+                                        style={{
+                                            margin: 0
+                                        }}
                                     >
-                    {resource.status}
-                </span>
+                                        ➕ Add Emergency Resource
+                                    </h3>
+
+                                    <p
+                                        style={{
+                                            color:
+                                                "#94a3b8",
+                                            margin:
+                                                "6px 0 0"
+                                        }}
+                                    >
+                                        Add a new ambulance or police unit.
+                                    </p>
 
                                 </div>
 
 
-                                <div className="resource-details">
+                                <button
+                                    onClick={() =>
+                                        setShowAddResource(
+                                            false
+                                        )
+                                    }
+                                    style={{
+                                        border: "none",
+                                        background:
+                                            "transparent",
+                                        color:
+                                            "#94a3b8",
+                                        fontSize:
+                                            "20px",
+                                        cursor:
+                                            "pointer"
+                                    }}
+                                >
+                                    ✕
+                                </button>
 
-                                    <div>
-                                        <div className="resource-detail-label">
-                                            Capacity
-                                        </div>
+                            </div>
 
-                                        <div className="resource-detail-value">
-                                            {resource.capacity}
-                                        </div>
+
+                            <div
+                                style={{
+                                    display: "grid",
+                                    gridTemplateColumns:
+                                        "repeat(2, minmax(0, 1fr))",
+                                    gap: "15px"
+                                }}
+                            >
+
+
+                                {/* TYPE */}
+
+                                <div>
+
+                                    <label>
+                                        Resource Type
+                                    </label>
+
+                                    <select
+                                        value={
+                                            newResource.type
+                                        }
+                                        onChange={e =>
+                                            setNewResource(
+                                                previous => ({
+                                                    ...previous,
+                                                    type:
+                                                    e.target.value,
+                                                    medicalEquipment:
+                                                        e.target.value ===
+                                                        "AMBULANCE"
+                                                })
+                                            )
+                                        }
+                                        style={{
+                                            width: "100%",
+                                            padding: "12px",
+                                            marginTop: "7px",
+                                            borderRadius: "8px",
+                                            border:
+                                                "1px solid #334155",
+                                            background:
+                                                "#0b111c",
+                                            color:
+                                                "white"
+                                        }}
+                                    >
+
+                                        <option value="AMBULANCE">
+                                            🚑 Ambulance
+                                        </option>
+
+                                        <option value="POLICE_UNIT">
+                                            👮 Police Unit
+                                        </option>
+
+                                        <option value="FIRE_TRUCK">
+                                            🚒 Fire Brigade
+                                        </option>
+
+                                    </select>
+
+                                </div>
+
+
+                                {/* CODE */}
+
+                                <div>
+
+                                    <label>
+                                        Resource Code
+                                    </label>
+
+                                    <input
+                                        value={
+                                            newResource.resourceCode
+                                        }
+                                        onChange={e =>
+                                            setNewResource(
+                                                previous => ({
+                                                    ...previous,
+                                                    resourceCode:
+                                                    e.target.value
+                                                })
+                                            )
+                                        }
+                                        placeholder="AMB-003 / POL-002"
+                                        style={{
+                                            width: "100%",
+                                            padding: "12px",
+                                            marginTop: "7px",
+                                            borderRadius: "8px",
+                                            border:
+                                                "1px solid #334155",
+                                            background:
+                                                "#0b111c",
+                                            color:
+                                                "white"
+                                        }}
+                                    />
+
+                                </div>
+
+
+                                {/* CAPACITY */}
+
+                                <div>
+
+                                    <label>
+                                        Capacity
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        value={
+                                            newResource.capacity
+                                        }
+                                        onChange={e =>
+                                            setNewResource(
+                                                previous => ({
+                                                    ...previous,
+                                                    capacity:
+                                                        Number(
+                                                            e.target.value
+                                                        )
+                                                })
+                                            )
+                                        }
+                                        style={{
+                                            width: "100%",
+                                            padding: "12px",
+                                            marginTop: "7px",
+                                            borderRadius: "8px",
+                                            border:
+                                                "1px solid #334155",
+                                            background:
+                                                "#0b111c",
+                                            color:
+                                                "white"
+                                        }}
+                                    />
+
+                                </div>
+
+
+                                {/* MEDICAL */}
+
+                                <div>
+
+                                    <label>
+                                        Medical Equipment
+                                    </label>
+
+                                    <div
+                                        style={{
+                                            marginTop:
+                                                "12px"
+                                        }}
+                                    >
+
+                                        <label
+                                            style={{
+                                                display:
+                                                    "flex",
+                                                gap:
+                                                    "10px",
+                                                alignItems:
+                                                    "center",
+                                                cursor:
+                                                    "pointer"
+                                            }}
+                                        >
+
+                                            <input
+                                                type="checkbox"
+                                                checked={
+                                                    newResource.medicalEquipment
+                                                }
+                                                onChange={e =>
+                                                    setNewResource(
+                                                        previous => ({
+                                                            ...previous,
+                                                            medicalEquipment:
+                                                            e.target.checked
+                                                        })
+                                                    )
+                                                }
+                                            />
+
+                                            Equipped for medical emergencies
+
+                                        </label>
+
                                     </div>
 
-
-                                    <div>
-                                        <div className="resource-detail-label">
-                                            Medical Equipment
-                                        </div>
-
-                                        <div className="resource-detail-value">
-                                            {resource.medicalEquipment
-                                                ? "YES"
-                                                : "NO"}
-                                        </div>
-                                    </div>
+                                </div>
 
 
-                                    <div className="resource-location">
+                                {/* LATITUDE */}
 
-                                        📍{" "}
-                                        {resource.latitude.toFixed(4)}
-                                        {", "}
-                                        {resource.longitude.toFixed(4)}
+                                <div>
 
-                                    </div>
+                                    <label>
+                                        Latitude
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        step="any"
+                                        value={
+                                            newResource.latitude
+                                        }
+                                        onChange={e =>
+                                            setNewResource(
+                                                previous => ({
+                                                    ...previous,
+                                                    latitude:
+                                                        Number(
+                                                            e.target.value
+                                                        )
+                                                })
+                                            )
+                                        }
+                                        style={{
+                                            width: "100%",
+                                            padding: "12px",
+                                            marginTop: "7px",
+                                            borderRadius: "8px",
+                                            border:
+                                                "1px solid #334155",
+                                            background:
+                                                "#0b111c",
+                                            color:
+                                                "white"
+                                        }}
+                                    />
+
+                                </div>
+
+
+                                {/* LONGITUDE */}
+
+                                <div>
+
+                                    <label>
+                                        Longitude
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        step="any"
+                                        value={
+                                            newResource.longitude
+                                        }
+                                        onChange={e =>
+                                            setNewResource(
+                                                previous => ({
+                                                    ...previous,
+                                                    longitude:
+                                                        Number(
+                                                            e.target.value
+                                                        )
+                                                })
+                                            )
+                                        }
+                                        style={{
+                                            width: "100%",
+                                            padding: "12px",
+                                            marginTop: "7px",
+                                            borderRadius: "8px",
+                                            border:
+                                                "1px solid #334155",
+                                            background:
+                                                "#0b111c",
+                                            color:
+                                                "white"
+                                        }}
+                                    />
 
                                 </div>
 
                             </div>
 
-                        ))}
+
+                            <button
+                                onClick={
+                                    addResource
+                                }
+                                disabled={
+                                    resourceLoading
+                                }
+                                style={{
+                                    width: "100%",
+                                    marginTop: "20px",
+                                    padding: "14px",
+                                    border: "none",
+                                    borderRadius: "9px",
+                                    background:
+                                        "#16a34a",
+                                    color:
+                                        "white",
+                                    fontWeight:
+                                        "700",
+                                    fontSize:
+                                        "15px",
+                                    cursor:
+                                        "pointer"
+                                }}
+                            >
+
+                                {resourceLoading
+                                    ? "Adding..."
+                                    : "➕ Add Resource"}
+
+                            </button>
+
+                        </div>
+                    )}
+
+
+                    {/* =================================================
+                        RESOURCE CARDS
+                    ================================================= */}
+
+                    <div className="resource-grid">
+
+                        {resources.length === 0 ? (
+
+                            <div
+                                style={{
+                                    padding: "30px",
+                                    color: "#94a3b8"
+                                }}
+                            >
+                                No emergency resources found.
+                            </div>
+
+                        ) : (
+
+                            resources.map(
+                                resource => (
+
+                                    <div
+                                        className="resource-card"
+                                        key={
+                                            resource.id
+                                        }
+                                    >
+
+                                        <div
+                                            className="resource-header"
+                                        >
+
+                                            <div>
+
+                                                <div
+                                                    className="resource-icon"
+                                                >
+                                                    {
+                                                        resource.type ===
+                                                        "AMBULANCE"
+                                                            ? "🚑"
+                                                            : resource.type ===
+                                                            "POLICE_UNIT"
+                                                                ? "👮"
+                                                                : "🚒"
+                                                    }
+                                                </div>
+
+                                                <div
+                                                    className="resource-code"
+                                                >
+                                                    {
+                                                        resource.resourceCode
+                                                    }
+                                                </div>
+
+                                                <div
+                                                    className="resource-type"
+                                                >
+                                                    {
+                                                        resource.type.replace(
+                                                            "_",
+                                                            " "
+                                                        )
+                                                    }
+                                                </div>
+
+                                            </div>
+
+
+                                            <span
+                                                className={`resource-status ${resource.status.toLowerCase()}`}
+                                            >
+                                                {
+                                                    resource.status
+                                                }
+                                            </span>
+
+                                        </div>
+
+
+                                        <div
+                                            className="resource-details"
+                                        >
+
+                                            <div>
+
+                                                <div
+                                                    className="resource-detail-label"
+                                                >
+                                                    Capacity
+                                                </div>
+
+                                                <div
+                                                    className="resource-detail-value"
+                                                >
+                                                    {
+                                                        resource.capacity
+                                                    }
+                                                </div>
+
+                                            </div>
+
+
+                                            <div>
+
+                                                <div
+                                                    className="resource-detail-label"
+                                                >
+                                                    Medical Equipment
+                                                </div>
+
+                                                <div
+                                                    className="resource-detail-value"
+                                                >
+                                                    {
+                                                        resource.medicalEquipment
+                                                            ? "YES"
+                                                            : "NO"
+                                                    }
+                                                </div>
+
+                                            </div>
+
+
+                                            <div
+                                                className="resource-location"
+                                            >
+
+                                                📍{" "}
+
+                                                {
+                                                    resource.latitude.toFixed(
+                                                        4
+                                                    )
+                                                }
+
+                                                {", "}
+
+                                                {
+                                                    resource.longitude.toFixed(
+                                                        4
+                                                    )
+                                                }
+
+                                            </div>
+
+                                        </div>
+
+
+                                        {/* =================================================
+                                            RESOURCE ADMIN ACTIONS
+                                        ================================================= */}
+
+                                        <div
+                                            style={{
+                                                display:
+                                                    "flex",
+                                                gap:
+                                                    "8px",
+                                                marginTop:
+                                                    "16px"
+                                            }}
+                                        >
+
+                                            <button
+                                                onClick={() =>
+                                                    updateResourceStatus(
+                                                        resource.id,
+                                                        resource.status
+                                                    )
+                                                }
+                                                disabled={
+                                                    resourceActionId ===
+                                                    resource.id
+                                                }
+                                                style={{
+                                                    flex: 1,
+                                                    padding:
+                                                        "10px",
+                                                    border:
+                                                        "none",
+                                                    borderRadius:
+                                                        "8px",
+                                                    background:
+                                                        resource.status ===
+                                                        "AVAILABLE"
+                                                            ? "#2563eb"
+                                                            : "#16a34a",
+                                                    color:
+                                                        "white",
+                                                    fontWeight:
+                                                        "700",
+                                                    cursor:
+                                                        "pointer"
+                                                }}
+                                            >
+
+                                                {resourceActionId ===
+                                                resource.id
+                                                    ? "Updating..."
+                                                    : resource.status ===
+                                                    "AVAILABLE"
+                                                        ? "🚑 Dispatch"
+                                                        : "🟢 Make Available"}
+
+                                            </button>
+
+
+                                            <button
+                                                onClick={() =>
+                                                    deleteResource(
+                                                        resource
+                                                    )
+                                                }
+                                                disabled={
+                                                    resourceActionId ===
+                                                    resource.id
+                                                }
+                                                style={{
+                                                    padding:
+                                                        "10px 14px",
+                                                    border:
+                                                        "none",
+                                                    borderRadius:
+                                                        "8px",
+                                                    background:
+                                                        "#dc2626",
+                                                    color:
+                                                        "white",
+                                                    fontWeight:
+                                                        "700",
+                                                    cursor:
+                                                        "pointer"
+                                                }}
+                                            >
+                                                🗑️
+                                            </button>
+
+                                        </div>
+
+                                    </div>
+                                )
+                            )
+                        )}
 
                     </div>
 
@@ -1049,8 +2195,9 @@ export default function AdminPage() {
                     INCIDENTS
                 ================================================= */}
 
-                <section className="incident-section">
+                <section id="incidents" className="incident-section">
 
+                    <div id="ai-response-plans" style={{ position: "relative", top: "-20px" }}></div>
 
                     <div className="section-header">
 
@@ -1069,7 +2216,9 @@ export default function AdminPage() {
 
                         <button
                             className="refresh-button"
-                            onClick={fetchIncidents}
+                            onClick={
+                                fetchIncidents
+                            }
                         >
                             ↻ Refresh
                         </button>
@@ -1077,14 +2226,11 @@ export default function AdminPage() {
                     </div>
 
 
-                    {/* LOADING */}
-
                     {loading ? (
 
                         <div className="loading">
                             Loading emergency incidents...
                         </div>
-
 
                     ) : incidents.length === 0 ? (
 
@@ -1092,45 +2238,56 @@ export default function AdminPage() {
                             No active incidents.
                         </div>
 
-
                     ) : (
 
                         <div className="incident-grid">
 
-
                             {incidents.map(
-                                (incident) => (
+                                incident => (
 
                                     <article
                                         className={`incident-card ${getSeverityClass(
                                             incident.severity
                                         )}`}
-                                        key={incident.id}
+                                        key={
+                                            incident.id
+                                        }
                                     >
-
 
                                         {/* INCIDENT HEADER */}
 
-                                        <div className="incident-top">
+                                        <div
+                                            className="incident-top"
+                                        >
 
                                             <div>
 
-                                                <span className="incident-id">
-                                                    INCIDENT #{incident.id}
+                                                <span
+                                                    className="incident-id"
+                                                >
+                                                    INCIDENT #
+                                                    {
+                                                        incident.id
+                                                    }
                                                 </span>
-
 
                                                 <h3>
 
-                                                    {incident.type === "FIRE"
-                                                        ? "🔥"
-                                                        : incident.type === "ACCIDENT"
-                                                            ? "🚗"
-                                                            : "🚨"}
+                                                    {
+                                                        incident.type ===
+                                                        "FIRE"
+                                                            ? "🔥"
+                                                            : incident.type ===
+                                                            "ACCIDENT"
+                                                                ? "🚗"
+                                                                : "🚨"
+                                                    }
 
                                                     {" "}
 
-                                                    {incident.type}
+                                                    {
+                                                        incident.type
+                                                    }
 
                                                 </h3>
 
@@ -1142,9 +2299,9 @@ export default function AdminPage() {
                                                     incident.severity
                                                 )}`}
                                             >
-
-                                                {incident.severity}
-
+                                                {
+                                                    incident.severity
+                                                }
                                             </span>
 
                                         </div>
@@ -1152,17 +2309,20 @@ export default function AdminPage() {
 
                                         {/* DESCRIPTION */}
 
-                                        <p className="description">
-
-                                            {incident.description}
-
+                                        <p
+                                            className="description"
+                                        >
+                                            {
+                                                incident.description
+                                            }
                                         </p>
 
 
                                         {/* INCIDENT DETAILS */}
 
-                                        <div className="incident-details">
-
+                                        <div
+                                            className="incident-details"
+                                        >
 
                                             <div>
 
@@ -1177,7 +2337,9 @@ export default function AdminPage() {
                                                     </small>
 
                                                     <strong>
-                                                        {incident.peopleAffected}
+                                                        {
+                                                            incident.peopleAffected
+                                                        }
                                                     </strong>
 
                                                 </div>
@@ -1199,15 +2361,19 @@ export default function AdminPage() {
 
                                                     <strong>
 
-                                                        {incident.latitude.toFixed(
-                                                            4
-                                                        )}
+                                                        {
+                                                            incident.latitude.toFixed(
+                                                                4
+                                                            )
+                                                        }
 
-                                                        ,{" "}
+                                                        {", "}
 
-                                                        {incident.longitude.toFixed(
-                                                            4
-                                                        )}
+                                                        {
+                                                            incident.longitude.toFixed(
+                                                                4
+                                                            )
+                                                        }
 
                                                     </strong>
 
@@ -1229,20 +2395,19 @@ export default function AdminPage() {
                                                     </small>
 
                                                     <strong>
-                                                        {incident.status}
+                                                        {
+                                                            incident.status
+                                                        }
                                                     </strong>
 
                                                 </div>
 
                                             </div>
 
-
                                         </div>
 
 
-                                        {/* =================================================
-                                            ANALYZE BUTTON
-                                        ================================================= */}
+                                        {/* ANALYZE */}
 
                                         <button
                                             className="analyze-button"
@@ -1269,44 +2434,50 @@ export default function AdminPage() {
                                             AI RESPONSE PLAN
                                         ================================================= */}
 
-                                        {aiResults[incident.id] && (
+                                        {aiResults[
+                                            incident.id
+                                            ] && (
 
-                                            <div className="ai-result">
+                                            <div
+                                                className="ai-result"
+                                            >
 
 
-                                                {/* AI HEADER */}
-
-                                                <div className="ai-result-header">
+                                                <div
+                                                    className="ai-result-header"
+                                                >
 
                                                     <h4>
                                                         🤖 AI Response Plan
                                                     </h4>
 
-
-                                                    <span className="ai-success">
-
-                                                        {getPlanStatus(
-                                                            incident.id
-                                                        )}
-
+                                                    <span
+                                                        className="ai-success"
+                                                    >
+                                                        {
+                                                            getPlanStatus(
+                                                                incident.id
+                                                            )
+                                                        }
                                                     </span>
 
                                                 </div>
 
 
-                                                {/* =================================================
-                                                    TRIAGE
-                                                ================================================= */}
+                                                {/* TRIAGE */}
 
-                                                <div className="ai-section">
+                                                <div
+                                                    className="ai-section"
+                                                >
 
                                                     <h5>
                                                         🚨 Triage
                                                     </h5>
 
 
-                                                    <div className="ai-grid">
-
+                                                    <div
+                                                        className="ai-grid"
+                                                    >
 
                                                         <div>
 
@@ -1315,14 +2486,12 @@ export default function AdminPage() {
                                                             </small>
 
                                                             <strong>
-
                                                                 {
                                                                     aiResults[
                                                                         incident.id
                                                                         ].triage
                                                                         ?.severity
                                                                 }
-
                                                             </strong>
 
                                                         </div>
@@ -1342,6 +2511,7 @@ export default function AdminPage() {
                                                                         ].triage
                                                                         ?.priority_score
                                                                 }
+
                                                                 /100
 
                                                             </strong>
@@ -1356,46 +2526,40 @@ export default function AdminPage() {
                                                             </small>
 
                                                             <strong>
-
                                                                 {
                                                                     aiResults[
                                                                         incident.id
                                                                         ].triage
                                                                         ?.people_at_risk
                                                                 }
-
                                                             </strong>
 
                                                         </div>
-
 
                                                     </div>
 
 
                                                     <p>
-
                                                         {
                                                             aiResults[
                                                                 incident.id
                                                                 ].triage
                                                                 ?.reasoning
                                                         }
-
                                                     </p>
 
                                                 </div>
 
 
-                                                {/* =================================================
-                                                    RESOURCE
-                                                ================================================= */}
+                                                {/* RESOURCE */}
 
-                                                <div className="ai-section">
+                                                <div
+                                                    className="ai-section"
+                                                >
 
                                                     <h5>
                                                         🚑 Resource
                                                     </h5>
-
 
                                                     <strong>
 
@@ -1408,7 +2572,6 @@ export default function AdminPage() {
 
                                                     </strong>
 
-
                                                     <p>
 
                                                         {
@@ -1423,16 +2586,15 @@ export default function AdminPage() {
                                                 </div>
 
 
-                                                {/* =================================================
-                                                    HOSPITAL
-                                                ================================================= */}
+                                                {/* HOSPITAL */}
 
-                                                <div className="ai-section">
+                                                <div
+                                                    className="ai-section"
+                                                >
 
                                                     <h5>
                                                         🏥 Hospital
                                                     </h5>
-
 
                                                     <strong>
 
@@ -1444,7 +2606,6 @@ export default function AdminPage() {
                                                         }
 
                                                     </strong>
-
 
                                                     <p>
 
@@ -1460,24 +2621,26 @@ export default function AdminPage() {
                                                 </div>
 
 
-                                                {/* =================================================
-                                                    CONFLICTS
-                                                ================================================= */}
+                                                {/* CONFLICTS */}
 
-                                                <div className="ai-section">
+                                                <div
+                                                    className="ai-section"
+                                                >
 
                                                     <h5>
                                                         ⚠️ Conflicts
                                                     </h5>
 
-
                                                     {
                                                         aiResults[
                                                             incident.id
-                                                            ].conflicts?.length ===
+                                                            ].conflicts
+                                                            ?.length ===
                                                         0 ? (
 
-                                                            <p className="no-conflicts">
+                                                            <p
+                                                                className="no-conflicts"
+                                                            >
                                                                 ✅ No conflicts detected
                                                             </p>
 
@@ -1488,28 +2651,28 @@ export default function AdminPage() {
                                                                 {
                                                                     aiResults[
                                                                         incident.id
-                                                                        ].conflicts?.map(
-                                                                        (
-                                                                            conflict,
-                                                                            index
-                                                                        ) => (
+                                                                        ].conflicts
+                                                                        ?.map(
+                                                                            (
+                                                                                conflict,
+                                                                                index
+                                                                            ) => (
 
-                                                                            <li
-                                                                                key={
-                                                                                    index
-                                                                                }
-                                                                            >
-                                                                                {
-                                                                                    conflict
-                                                                                }
-                                                                            </li>
+                                                                                <li
+                                                                                    key={
+                                                                                        index
+                                                                                    }
+                                                                                >
+                                                                                    {
+                                                                                        conflict
+                                                                                    }
+                                                                                </li>
 
+                                                                            )
                                                                         )
-                                                                    )
                                                                 }
 
                                                             </ul>
-
                                                         )
                                                     }
 
@@ -1517,10 +2680,12 @@ export default function AdminPage() {
 
 
                                                 {/* =================================================
-                                                    APPROVAL SECTION
+                                                    APPROVAL
                                                 ================================================= */}
 
-                                                <div className="ai-section">
+                                                <div
+                                                    className="ai-section"
+                                                >
 
                                                     <h5>
                                                         📋 Response Plan Decision
@@ -1536,13 +2701,14 @@ export default function AdminPage() {
 
                                                             <div
                                                                 style={{
-                                                                    display: "flex",
-                                                                    gap: "12px",
-                                                                    marginTop: "15px",
+                                                                    display:
+                                                                        "flex",
+                                                                    gap:
+                                                                        "12px",
+                                                                    marginTop:
+                                                                        "15px"
                                                                 }}
                                                             >
-
-                                                                {/* APPROVE */}
 
                                                                 <button
                                                                     onClick={() =>
@@ -1557,28 +2723,32 @@ export default function AdminPage() {
                                                                     }
                                                                     style={{
                                                                         flex: 1,
-                                                                        padding: "14px",
-                                                                        border: "none",
-                                                                        borderRadius: "10px",
+                                                                        padding:
+                                                                            "14px",
+                                                                        border:
+                                                                            "none",
+                                                                        borderRadius:
+                                                                            "10px",
                                                                         background:
                                                                             "#16a34a",
-                                                                        color: "white",
+                                                                        color:
+                                                                            "white",
                                                                         fontWeight:
                                                                             "700",
                                                                         cursor:
-                                                                            "pointer",
+                                                                            "pointer"
                                                                     }}
                                                                 >
 
-                                                                    {actionId ===
-                                                                    incident.id
-                                                                        ? "Processing..."
-                                                                        : "✅ Approve Plan"}
+                                                                    {
+                                                                        actionId ===
+                                                                        incident.id
+                                                                            ? "Processing..."
+                                                                            : "✅ Approve Plan"
+                                                                    }
 
                                                                 </button>
 
-
-                                                                {/* REJECT */}
 
                                                                 <button
                                                                     onClick={() =>
@@ -1593,195 +2763,249 @@ export default function AdminPage() {
                                                                     }
                                                                     style={{
                                                                         flex: 1,
-                                                                        padding: "14px",
-                                                                        border: "none",
-                                                                        borderRadius: "10px",
+                                                                        padding:
+                                                                            "14px",
+                                                                        border:
+                                                                            "none",
+                                                                        borderRadius:
+                                                                            "10px",
                                                                         background:
                                                                             "#dc2626",
-                                                                        color: "white",
+                                                                        color:
+                                                                            "white",
                                                                         fontWeight:
                                                                             "700",
                                                                         cursor:
-                                                                            "pointer",
+                                                                            "pointer"
                                                                     }}
                                                                 >
 
-                                                                    {actionId ===
-                                                                    incident.id
-                                                                        ? "Processing..."
-                                                                        : "❌ Reject Plan"}
+                                                                    {
+                                                                        actionId ===
+                                                                        incident.id
+                                                                            ? "Processing..."
+                                                                            : "❌ Reject Plan"
+                                                                    }
 
                                                                 </button>
 
                                                             </div>
-
                                                         )}
 
 
                                                     {/* APPROVED */}
 
                                                     {getPlanStatus(
-                                                        incident.id
-                                                    ) === "APPROVED" && (
+                                                            incident.id
+                                                        ) ===
+                                                        "APPROVED" && (
 
-                                                        <div
-                                                            style={{
-                                                                marginTop: "15px",
-                                                            }}
-                                                        >
+                                                            <div
+                                                                style={{
+                                                                    marginTop:
+                                                                        "15px"
+                                                                }}
+                                                            >
 
-                                                            {!dispatchedResources[incident.id] ? (
+                                                                {!dispatchedResources[
+                                                                    incident.id
+                                                                    ] ? (
 
-                                                                <>
-                                                                    <div
-                                                                        style={{
-                                                                            padding: "15px",
-                                                                            borderRadius: "10px",
-                                                                            background:
-                                                                                "rgba(22,163,74,0.12)",
-                                                                            color: "#22c55e",
-                                                                            fontWeight: "700",
-                                                                            marginBottom: "15px",
-                                                                        }}
-                                                                    >
-                                                                        ✅ Response plan approved and ready for dispatch.
-                                                                    </div>
+                                                                    <>
 
-                                                                    <button
-                                                                        onClick={() =>
-                                                                            dispatchResource(incident.id)
-                                                                        }
-                                                                        disabled={
-                                                                            dispatchingId === incident.id
-                                                                        }
-                                                                        style={{
-                                                                            width: "100%",
-                                                                            padding: "15px",
-                                                                            border: "none",
-                                                                            borderRadius: "10px",
-                                                                            background: "#2563eb",
-                                                                            color: "white",
-                                                                            fontWeight: "700",
-                                                                            fontSize: "16px",
-                                                                            cursor: "pointer",
-                                                                        }}
-                                                                    >
-
-                                                                        {dispatchingId === incident.id
-                                                                            ? "🚑 Dispatching..."
-                                                                            : "🚑 Dispatch Resource"}
-
-                                                                    </button>
-                                                                </>
-
-                                                            ) : (
-
-                                                                <div
-                                                                    style={{
-                                                                        padding: "18px",
-                                                                        borderRadius: "10px",
-                                                                        background:
-                                                                            "rgba(37,99,235,0.12)",
-                                                                        border:
-                                                                            "1px solid rgba(37,99,235,0.35)",
-                                                                    }}
-                                                                >
-
-                                                                    <div
-                                                                        style={{
-                                                                            color: "#60a5fa",
-                                                                            fontWeight: "800",
-                                                                            fontSize: "18px",
-                                                                            marginBottom: "10px",
-                                                                        }}
-                                                                    >
-                                                                        🚑 Resource Dispatched
-                                                                    </div>
-
-                                                                    <div
-                                                                        style={{
-                                                                            color: "#e5e7eb",
-                                                                            lineHeight: "1.7",
-                                                                        }}
-                                                                    >
-
-                                                                        <strong>
-                                                                            {dispatchedResources[incident.id]
-                                                                                .resourceCode}
-                                                                        </strong>
-
-                                                                        <br />
-
-                                                                        Type:{" "}
-                                                                        {dispatchedResources[incident.id]
-                                                                            .type}
-
-                                                                        <br />
-
-                                                                        Status:{" "}
-                                                                        <strong
+                                                                        <div
                                                                             style={{
-                                                                                color: "#22c55e",
+                                                                                padding:
+                                                                                    "15px",
+                                                                                borderRadius:
+                                                                                    "10px",
+                                                                                background:
+                                                                                    "rgba(22,163,74,0.12)",
+                                                                                color:
+                                                                                    "#22c55e",
+                                                                                fontWeight:
+                                                                                    "700",
+                                                                                marginBottom:
+                                                                                    "15px"
                                                                             }}
                                                                         >
+                                                                            ✅ Response plan approved and ready for dispatch.
+                                                                        </div>
+
+
+                                                                        <button
+                                                                            onClick={() =>
+                                                                                dispatchResource(
+                                                                                    incident.id
+                                                                                )
+                                                                            }
+                                                                            disabled={
+                                                                                dispatchingId ===
+                                                                                incident.id
+                                                                            }
+                                                                            style={{
+                                                                                width:
+                                                                                    "100%",
+                                                                                padding:
+                                                                                    "15px",
+                                                                                border:
+                                                                                    "none",
+                                                                                borderRadius:
+                                                                                    "10px",
+                                                                                background:
+                                                                                    "#2563eb",
+                                                                                color:
+                                                                                    "white",
+                                                                                fontWeight:
+                                                                                    "700",
+                                                                                fontSize:
+                                                                                    "16px",
+                                                                                cursor:
+                                                                                    "pointer"
+                                                                            }}
+                                                                        >
+
+                                                                            {
+                                                                                dispatchingId ===
+                                                                                incident.id
+                                                                                    ? "🚑 Dispatching..."
+                                                                                    : "🚑 Dispatch Resource"
+                                                                            }
+
+                                                                        </button>
+
+                                                                    </>
+
+                                                                ) : (
+
+                                                                    <div
+                                                                        style={{
+                                                                            padding:
+                                                                                "18px",
+                                                                            borderRadius:
+                                                                                "10px",
+                                                                            background:
+                                                                                "rgba(37,99,235,0.12)",
+                                                                            border:
+                                                                                "1px solid rgba(37,99,235,0.35)"
+                                                                        }}
+                                                                    >
+
+                                                                        <div
+                                                                            style={{
+                                                                                color:
+                                                                                    "#60a5fa",
+                                                                                fontWeight:
+                                                                                    "800",
+                                                                                fontSize:
+                                                                                    "18px",
+                                                                                marginBottom:
+                                                                                    "10px"
+                                                                            }}
+                                                                        >
+                                                                            🚑 Resource Dispatched
+                                                                        </div>
+
+
+                                                                        <div
+                                                                            style={{
+                                                                                color:
+                                                                                    "#e5e7eb",
+                                                                                lineHeight:
+                                                                                    "1.7"
+                                                                            }}
+                                                                        >
+
+                                                                            <strong>
+
+                                                                                {
+                                                                                    dispatchedResources[
+                                                                                        incident.id
+                                                                                        ]
+                                                                                        .resourceCode
+                                                                                }
+
+                                                                            </strong>
+
+                                                                            <br />
+
+                                                                            Type:{" "}
+
                                                                             {
                                                                                 dispatchedResources[
                                                                                     incident.id
-                                                                                    ].status
+                                                                                    ]
+                                                                                    .type
                                                                             }
-                                                                        </strong>
+
+                                                                            <br />
+
+                                                                            Status:{" "}
+
+                                                                            <strong
+                                                                                style={{
+                                                                                    color:
+                                                                                        "#22c55e"
+                                                                                }}
+                                                                            >
+
+                                                                                {
+                                                                                    dispatchedResources[
+                                                                                        incident.id
+                                                                                        ]
+                                                                                        .status
+                                                                                }
+
+                                                                            </strong>
+
+                                                                        </div>
 
                                                                     </div>
+                                                                )}
 
-                                                                </div>
-
-                                                            )}
-
-                                                        </div>
-
-                                                    )}
+                                                            </div>
+                                                        )}
 
 
                                                     {/* REJECTED */}
 
                                                     {getPlanStatus(
-                                                        incident.id
-                                                    ) === "REJECTED" && (
+                                                            incident.id
+                                                        ) ===
+                                                        "REJECTED" && (
 
-                                                        <div
-                                                            style={{
-                                                                marginTop: "15px",
-                                                                padding: "15px",
-                                                                borderRadius: "10px",
-                                                                background:
-                                                                    "rgba(220,38,38,0.12)",
-                                                                color:
-                                                                    "#ef4444",
-                                                                fontWeight:
-                                                                    "700",
-                                                            }}
-                                                        >
+                                                            <div
+                                                                style={{
+                                                                    marginTop:
+                                                                        "15px",
+                                                                    padding:
+                                                                        "15px",
+                                                                    borderRadius:
+                                                                        "10px",
+                                                                    background:
+                                                                        "rgba(220,38,38,0.12)",
+                                                                    color:
+                                                                        "#ef4444",
+                                                                    fontWeight:
+                                                                        "700"
+                                                                }}
+                                                            >
 
-                                                            ❌ Response plan rejected.
+                                                                ❌ Response plan rejected.
 
-                                                        </div>
-
-                                                    )}
+                                                            </div>
+                                                        )}
 
                                                 </div>
 
-
                                             </div>
-
                                         )}
 
                                     </article>
-
                                 )
                             )}
 
                         </div>
-
                     )}
 
                 </section>

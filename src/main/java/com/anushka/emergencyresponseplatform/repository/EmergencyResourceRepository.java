@@ -10,7 +10,9 @@ import java.util.List;
 public interface EmergencyResourceRepository
         extends JpaRepository<EmergencyResource, Long> {
 
-    List<EmergencyResource> findByStatus(ResourceStatus status);
+    List<EmergencyResource> findByStatus(
+            ResourceStatus status
+    );
 
     List<EmergencyResource> findByTypeAndStatus(
             ResourceType type,
