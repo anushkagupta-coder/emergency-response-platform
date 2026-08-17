@@ -5,9 +5,10 @@ import com.anushka.emergencyresponseplatform.model.ResourceType;
 import com.anushka.emergencyresponseplatform.service.EmergencyResourceService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
-
+@PreAuthorize("hasRole('ADMIN')")
 @RestController
 @RequestMapping("/api/resources")
 public class EmergencyResourceController {

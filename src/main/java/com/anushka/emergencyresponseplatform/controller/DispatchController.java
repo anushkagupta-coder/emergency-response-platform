@@ -5,8 +5,10 @@ import com.anushka.emergencyresponseplatform.model.EmergencyResource;
 import com.anushka.emergencyresponseplatform.service.DispatchService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
+@PreAuthorize("hasRole('ADMIN')")
 @RequestMapping("/api/dispatch")
 public class DispatchController {
 

@@ -12,11 +12,15 @@ from app.agents.hospital import select_hospital
 
 def triage_node(state: EmergencyState):
 
+    incident = state["incident"]
+
     result = triage_incident(
-        state["incident_id"]
+        incident
     )
 
-    messages = state.get("messages", [])
+    messages = list(
+        state.get("messages", [])
+    )
 
     messages.append(
         f"Triage completed: {result['severity']}"
@@ -34,16 +38,26 @@ def triage_node(state: EmergencyState):
 
 def resource_node(state: EmergencyState):
 
-    result = select_resource(
-        state["incident_id"],
-        state["triage_result"]
+    incident = state["incident"]
+
+    available_resources = state.get(
+        "availableResources",
+        []
     )
 
-    messages = state.get("messages", [])
+    result = select_resource(
+        incident,
+        state["triage_result"],
+        available_resources
+    )
+
+    messages = list(
+        state.get("messages", [])
+    )
 
     messages.append(
         f"Resource selected: "
-        f"{result['selected_resource']}"
+        f"{result.get('selected_resource', '')}"
     )
 
     return {
@@ -58,16 +72,26 @@ def resource_node(state: EmergencyState):
 
 def hospital_node(state: EmergencyState):
 
-    result = select_hospital(
-        state["incident_id"],
-        state["triage_result"]
+    incident = state["incident"]
+
+    available_hospitals = state.get(
+        "availableHospitals",
+        []
     )
 
-    messages = state.get("messages", [])
+    result = select_hospital(
+        incident,
+        state["triage_result"],
+        available_hospitals
+    )
+
+    messages = list(
+        state.get("messages", [])
+    )
 
     messages.append(
         f"Hospital selected: "
-        f"{result['selected_hospital']}"
+        f"{result.get('selected_hospital', '')}"
     )
 
     return {
@@ -92,9 +116,10 @@ def conflict_check_node(state: EmergencyState):
         "hospital_decision"
     )
 
-    # -----------------------------------------
-    # Resource validation
-    # -----------------------------------------
+
+    # ========================================================
+    # RESOURCE VALIDATION
+    # ========================================================
 
     if not resource:
 
@@ -110,9 +135,10 @@ def conflict_check_node(state: EmergencyState):
             "No suitable emergency resource was selected."
         )
 
-    # -----------------------------------------
-    # Hospital validation
-    # -----------------------------------------
+
+    # ========================================================
+    # HOSPITAL VALIDATION
+    # ========================================================
 
     if not hospital:
 
@@ -128,17 +154,43 @@ def conflict_check_node(state: EmergencyState):
             "No suitable emergency hospital was selected."
         )
 
-    requires_replanning = len(conflicts) > 0
 
-    messages = state.get(
-        "messages",
-        []
+    # ========================================================
+    # CURRENT REPLAN COUNT
+    # ========================================================
+
+    current_count = state.get(
+        "replan_count",
+        0
     )
 
-    if requires_replanning:
+
+    # ========================================================
+    # CHECK WHETHER REPLANNING IS REQUIRED
+    # ========================================================
+
+    requires_replanning = (
+        len(conflicts) > 0
+        and current_count < 2
+    )
+
+
+    messages = list(
+        state.get(
+            "messages",
+            []
+        )
+    )
+
+
+    # ========================================================
+    # MESSAGES
+    # ========================================================
+
+    if conflicts:
 
         messages.append(
-            "⚠️ Conflict detected. Replanning required."
+            "⚠️ Conflict detected."
         )
 
     else:
@@ -147,10 +199,40 @@ def conflict_check_node(state: EmergencyState):
             "✅ No conflicts detected."
         )
 
+
+    # ========================================================
+    # MAXIMUM REPLANNING
+    # ========================================================
+
+    if conflicts and current_count >= 2:
+
+        messages.append(
+            "⚠️ Maximum replanning attempts reached."
+        )
+
+        requires_replanning = False
+
+
+    # Increment counter only when conflict occurs
+    new_count = current_count
+
+    if conflicts:
+        new_count = current_count + 1
+
+
     return {
-        "conflicts": conflicts,
-        "requires_replanning": requires_replanning,
-        "messages": messages
+
+        "conflicts":
+            conflicts,
+
+        "requires_replanning":
+            requires_replanning,
+
+        "replan_count":
+            new_count,
+
+        "messages":
+            messages
     }
 
 
@@ -163,16 +245,22 @@ def final_response_node(state: EmergencyState):
     response_plan = {
 
         "incident_id":
-            state["incident_id"],
+            state["incident"]["id"],
 
         "triage":
-            state["triage_result"],
+            state.get(
+                "triage_result"
+            ),
 
         "resource":
-            state["resource_decision"],
+            state.get(
+                "resource_decision"
+            ),
 
         "hospital":
-            state["hospital_decision"],
+            state.get(
+                "hospital_decision"
+            ),
 
         "conflicts":
             state.get(
@@ -184,18 +272,26 @@ def final_response_node(state: EmergencyState):
             "READY_FOR_APPROVAL"
     }
 
-    messages = state.get(
-        "messages",
-        []
+
+    messages = list(
+        state.get(
+            "messages",
+            []
+        )
     )
 
     messages.append(
         "✅ Response plan generated."
     )
 
+
     return {
-        "response_plan": response_plan,
-        "messages": messages
+
+        "response_plan":
+            response_plan,
+
+        "messages":
+            messages
     }
 
 
@@ -225,7 +321,9 @@ builder = StateGraph(
 )
 
 
-# Add nodes
+# ============================================================
+# ADD NODES
+# ============================================================
 
 builder.add_node(
     "triage",
@@ -254,7 +352,7 @@ builder.add_node(
 
 
 # ============================================================
-# GRAPH FLOW
+# MAIN FLOW
 # ============================================================
 
 builder.add_edge(
@@ -289,6 +387,7 @@ builder.add_conditional_edges(
     route_after_conflict_check,
 
     {
+
         "finalize":
             "final_response",
 
@@ -297,6 +396,10 @@ builder.add_conditional_edges(
     }
 )
 
+
+# ============================================================
+# FINAL RESPONSE → END
+# ============================================================
 
 builder.add_edge(
     "final_response",

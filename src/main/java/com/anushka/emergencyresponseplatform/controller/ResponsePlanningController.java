@@ -3,7 +3,10 @@ package com.anushka.emergencyresponseplatform.controller;
 import com.anushka.emergencyresponseplatform.model.ResponsePlan;
 import com.anushka.emergencyresponseplatform.service.ResponsePlanningService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/response-plans")
@@ -18,6 +21,25 @@ public class ResponsePlanningController {
                 responsePlanningService;
     }
 
+    // =====================================================
+    // GET PENDING RESPONSE PLANS
+    // ADMIN ONLY
+    // =====================================================
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/pending")
+    public ResponseEntity<List<ResponsePlan>> getPendingPlans() {
+
+        return ResponseEntity.ok(
+                responsePlanningService.getPendingPlans()
+        );
+    }
+
+    // =====================================================
+    // VIEW RESPONSE PLAN
+    // USER + ADMIN
+    // =====================================================
+
     @GetMapping("/incident/{incidentId}")
     public ResponseEntity<ResponsePlan> getPlan(
             @PathVariable Long incidentId) {
@@ -28,6 +50,12 @@ public class ResponsePlanningController {
         );
     }
 
+    // =====================================================
+    // APPROVE RESPONSE PLAN
+    // ADMIN ONLY
+    // =====================================================
+
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/incident/{incidentId}/approve")
     public ResponseEntity<ResponsePlan> approvePlan(
             @PathVariable Long incidentId) {
@@ -38,6 +66,12 @@ public class ResponsePlanningController {
         );
     }
 
+    // =====================================================
+    // REJECT RESPONSE PLAN
+    // ADMIN ONLY
+    // =====================================================
+
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/incident/{incidentId}/reject")
     public ResponseEntity<ResponsePlan> rejectPlan(
             @PathVariable Long incidentId) {
