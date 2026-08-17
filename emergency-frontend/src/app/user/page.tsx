@@ -15,11 +15,25 @@ interface Incident {
     createdAt: string;
 }
 
+interface ResponsePlan {
+    id: number;
+    severity: string;
+    priorityScore: number;
+    selectedResource: string;
+    selectedHospital: string;
+    conflicts: string;
+    reasoning: string;
+    status: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
 export default function UserDashboard() {
 
     const router = useRouter();
 
     const [incidents, setIncidents] = useState<Incident[]>([]);
+    const [plans, setPlans] = useState<Record<number, ResponsePlan>>({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -57,7 +71,7 @@ export default function UserDashboard() {
             return;
         }
 
-        fetchIncidents(token);
+        loadDashboardData(token);
 
     }, [router]);
 
@@ -121,6 +135,117 @@ export default function UserDashboard() {
 
 
     // ============================================================
+    // FETCH RESPONSE PLANS
+    // ============================================================
+
+    const fetchResponsePlans = async (
+        incidentList: Incident[]
+    ) => {
+
+        const restoredPlans: Record<number, ResponsePlan> = {};
+
+        for (const incident of incidentList) {
+
+            try {
+
+                const response = await fetch(
+                    `http://localhost:8080/api/response-plans/incident/${incident.id}`
+                );
+
+                // An incident may not have a response plan yet.
+                if (!response.ok) {
+                    continue;
+                }
+
+                const plan: ResponsePlan =
+                    await response.json();
+
+                restoredPlans[incident.id] = plan;
+
+            } catch (error) {
+
+                console.log(
+                    `No response plan for incident ${incident.id}`,
+                    error
+                );
+            }
+        }
+
+        setPlans(restoredPlans);
+    };
+
+
+    // ============================================================
+    // LOAD INCIDENTS + RESPONSE PLANS
+    // ============================================================
+
+    const loadDashboardData = async (
+        token: string,
+        showLoader = true
+    ) => {
+
+        try {
+
+            if (showLoader) {
+                setLoading(true);
+            }
+
+            setError("");
+
+            const response = await fetch(
+                "http://localhost:8080/api/incidents/my",
+                {
+                    method: "GET",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        "Content-Type": "application/json"
+                    }
+                }
+            );
+
+            if (!response.ok) {
+
+                if (
+                    response.status === 401 ||
+                    response.status === 403
+                ) {
+                    localStorage.clear();
+                    router.push("/login");
+                    return;
+                }
+
+                throw new Error(
+                    "Failed to fetch your incidents"
+                );
+            }
+
+            const data: Incident[] =
+                await response.json();
+
+            setIncidents(data);
+
+            // Fetch the saved AI response plan for each incident.
+            await fetchResponsePlans(data);
+
+        } catch (error) {
+
+            console.error(
+                "Error loading dashboard:",
+                error
+            );
+
+            setError(
+                "Unable to load your incidents."
+            );
+
+        } finally {
+
+            setLoading(false);
+        }
+    };
+
+
+    // ============================================================
     // REFRESH
     // ============================================================
 
@@ -130,9 +255,33 @@ export default function UserDashboard() {
             localStorage.getItem("token");
 
         if (token) {
-            fetchIncidents(token);
+            loadDashboardData(token);
         }
     };
+
+
+    // ============================================================
+    // AUTO REFRESH
+    // ============================================================
+
+    useEffect(() => {
+
+        const token =
+            localStorage.getItem("token");
+
+        if (!token) {
+            return;
+        }
+
+        const interval = setInterval(() => {
+            loadDashboardData(token, false);
+        }, 10000);
+
+        return () => {
+            clearInterval(interval);
+        };
+
+    }, []);
 
 
     // ============================================================
@@ -240,6 +389,112 @@ export default function UserDashboard() {
             return date;
         }
     };
+
+
+    // ============================================================
+    // RESPONSE STATUS HELPERS
+    // ============================================================
+
+    const getResponseStatus = (
+        incident: Incident,
+        plan?: ResponsePlan
+    ) => {
+
+        if (
+            incident.status === "RESOLVED" ||
+            incident.status === "CLOSED"
+        ) {
+            return {
+                title: "Incident Resolved",
+                message:
+                    "Your emergency response has been completed.",
+                icon: "✅",
+                color: "#22c55e"
+            };
+        }
+
+        if (incident.status === "DISPATCHED") {
+            return {
+                title: "Help Is On The Way",
+                message: plan?.selectedResource
+                    ? `${plan.selectedResource} has been dispatched to your location.`
+                    : "An emergency response resource has been dispatched to your location.",
+                icon: "🚑",
+                color: "#60a5fa"
+            };
+        }
+
+        if (incident.status === "IN_PROGRESS") {
+            return {
+                title: "Response In Progress",
+                message:
+                    "Emergency responders are currently handling your incident.",
+                icon: "🚨",
+                color: "#f59e0b"
+            };
+        }
+
+        if (plan?.status === "APPROVED") {
+            return {
+                title: "Response Plan Approved",
+                message: plan.selectedResource
+                    ? `${plan.selectedResource} has been selected and is ready for dispatch.`
+                    : "Your emergency response plan has been approved.",
+                icon: "✅",
+                color: "#22c55e"
+            };
+        }
+
+        if (plan?.status === "REJECTED") {
+            return {
+                title: "Response Plan Rejected",
+                message:
+                    "The response plan was rejected and requires further review.",
+                icon: "❌",
+                color: "#ef4444"
+            };
+        }
+
+        if (plan) {
+            return {
+                title: "AI Analysis Completed",
+                message:
+                    "Your emergency has been analyzed and is waiting for response-team approval.",
+                icon: "🤖",
+                color: "#a78bfa"
+            };
+        }
+
+        return {
+            title: "Report Received",
+            message:
+                "Your emergency report has been received. The response team is reviewing it.",
+            icon: "⏳",
+            color: "#f59e0b"
+        };
+    };
+
+
+    const isPlanApproved = (plan?: ResponsePlan) =>
+        plan?.status === "APPROVED";
+
+
+    const isDispatched = (incident: Incident) =>
+        incident.status === "DISPATCHED" ||
+        incident.status === "IN_PROGRESS" ||
+        incident.status === "RESOLVED" ||
+        incident.status === "CLOSED";
+
+
+    const isInProgress = (incident: Incident) =>
+        incident.status === "IN_PROGRESS" ||
+        incident.status === "RESOLVED" ||
+        incident.status === "CLOSED";
+
+
+    const isResolved = (incident: Incident) =>
+        incident.status === "RESOLVED" ||
+        incident.status === "CLOSED";
 
 
     // ============================================================
@@ -929,6 +1184,347 @@ export default function UserDashboard() {
 
                                             </div>
 
+
+                                            {/* ================================================= */}
+                                            {/* RESPONSE STATUS */}
+                                            {/* ================================================= */}
+
+                                            {(() => {
+
+                                                const plan =
+                                                    plans[incident.id];
+
+                                                const responseStatus =
+                                                    getResponseStatus(
+                                                        incident,
+                                                        plan
+                                                    );
+
+                                                return (
+                                                    <div
+                                                        style={{
+                                                            marginTop: "25px",
+                                                            padding: "20px",
+                                                            borderRadius: "12px",
+                                                            background:
+                                                                "#0b111c",
+                                                            border:
+                                                                `1px solid ${responseStatus.color}55`
+                                                        }}
+                                                    >
+
+                                                        {/* Current status */}
+
+                                                        <div
+                                                            style={{
+                                                                display:
+                                                                    "flex",
+                                                                alignItems:
+                                                                    "center",
+                                                                gap: "12px"
+                                                            }}
+                                                        >
+
+                                                            <div
+                                                                style={{
+                                                                    width:
+                                                                        "42px",
+                                                                    height:
+                                                                        "42px",
+                                                                    borderRadius:
+                                                                        "50%",
+                                                                    display:
+                                                                        "flex",
+                                                                    alignItems:
+                                                                        "center",
+                                                                    justifyContent:
+                                                                        "center",
+                                                                    background:
+                                                                        `${responseStatus.color}18`,
+                                                                    fontSize:
+                                                                        "20px"
+                                                                }}
+                                                            >
+                                                                {
+                                                                    responseStatus.icon
+                                                                }
+                                                            </div>
+
+                                                            <div>
+
+                                                                <div
+                                                                    style={{
+                                                                        color:
+                                                                        responseStatus.color,
+                                                                        fontWeight:
+                                                                            "700",
+                                                                        fontSize:
+                                                                            "17px"
+                                                                    }}
+                                                                >
+                                                                    {
+                                                                        responseStatus.title
+                                                                    }
+                                                                </div>
+
+                                                                <div
+                                                                    style={{
+                                                                        color:
+                                                                            "#94a3b8",
+                                                                        fontSize:
+                                                                            "13px",
+                                                                        marginTop:
+                                                                            "4px"
+                                                                    }}
+                                                                >
+                                                                    {
+                                                                        responseStatus.message
+                                                                    }
+                                                                </div>
+
+                                                            </div>
+
+                                                        </div>
+
+
+                                                        {/* AI response plan */}
+
+                                                        {plan && (
+
+                                                            <div
+                                                                style={{
+                                                                    marginTop:
+                                                                        "20px",
+                                                                    padding:
+                                                                        "16px",
+                                                                    borderRadius:
+                                                                        "10px",
+                                                                    background:
+                                                                        "rgba(124,58,237,0.08)",
+                                                                    border:
+                                                                        "1px solid rgba(167,139,250,0.2)"
+                                                                }}
+                                                            >
+
+                                                                <div
+                                                                    style={{
+                                                                        color:
+                                                                            "#c4b5fd",
+                                                                        fontWeight:
+                                                                            "700",
+                                                                        marginBottom:
+                                                                            "14px"
+                                                                    }}
+                                                                >
+                                                                    🤖 AI Response Plan
+                                                                </div>
+
+
+                                                                <div
+                                                                    style={{
+                                                                        display:
+                                                                            "grid",
+                                                                        gridTemplateColumns:
+                                                                            "repeat(4, 1fr)",
+                                                                        gap:
+                                                                            "15px"
+                                                                    }}
+                                                                >
+
+                                                                    <div>
+
+                                                                        <small
+                                                                            style={{
+                                                                                color:
+                                                                                    "#64748b",
+                                                                                display:
+                                                                                    "block"
+                                                                            }}
+                                                                        >
+                                                                            Priority Score
+                                                                        </small>
+
+                                                                        <strong>
+                                                                            {
+                                                                                plan.priorityScore
+                                                                            }
+                                                                        </strong>
+
+                                                                    </div>
+
+
+                                                                    <div>
+
+                                                                        <small
+                                                                            style={{
+                                                                                color:
+                                                                                    "#64748b",
+                                                                                display:
+                                                                                    "block"
+                                                                            }}
+                                                                        >
+                                                                            Resource
+                                                                        </small>
+
+                                                                        <strong>
+                                                                            {
+                                                                                plan.selectedResource ||
+                                                                                "Not selected"
+                                                                            }
+                                                                        </strong>
+
+                                                                    </div>
+
+
+                                                                    <div>
+
+                                                                        <small
+                                                                            style={{
+                                                                                color:
+                                                                                    "#64748b",
+                                                                                display:
+                                                                                    "block"
+                                                                            }}
+                                                                        >
+                                                                            Hospital
+                                                                        </small>
+
+                                                                        <strong>
+                                                                            {
+                                                                                plan.selectedHospital ||
+                                                                                "Not selected"
+                                                                            }
+                                                                        </strong>
+
+                                                                    </div>
+
+
+                                                                    <div>
+
+                                                                        <small
+                                                                            style={{
+                                                                                color:
+                                                                                    "#64748b",
+                                                                                display:
+                                                                                    "block"
+                                                                            }}
+                                                                        >
+                                                                            Plan Status
+                                                                        </small>
+
+                                                                        <strong>
+                                                                            {
+                                                                                plan.status
+                                                                            }
+                                                                        </strong>
+
+                                                                    </div>
+
+                                                                </div>
+
+
+                                                                {plan.reasoning && (
+
+                                                                    <p
+                                                                        style={{
+                                                                            color:
+                                                                                "#94a3b8",
+                                                                            fontSize:
+                                                                                "13px",
+                                                                            lineHeight:
+                                                                                "1.6",
+                                                                            margin:
+                                                                                "15px 0 0"
+                                                                        }}
+                                                                    >
+                                                                        {
+                                                                            plan.reasoning
+                                                                        }
+                                                                    </p>
+
+                                                                )}
+
+                                                            </div>
+
+                                                        )}
+
+
+                                                        {/* ================================================= */}
+                                                        {/* RESPONSE TIMELINE */}
+                                                        {/* ================================================= */}
+
+                                                        <div
+                                                            style={{
+                                                                marginTop:
+                                                                    "22px"
+                                                            }}
+                                                        >
+
+                                                            <div
+                                                                style={{
+                                                                    fontWeight:
+                                                                        "700",
+                                                                    marginBottom:
+                                                                        "18px"
+                                                                }}
+                                                            >
+                                                                📍 Response Timeline
+                                                            </div>
+
+
+                                                            <TimelineStep
+                                                                title="Emergency Reported"
+                                                                done={true}
+                                                            />
+
+                                                            <TimelineStep
+                                                                title="AI Analysis Completed"
+                                                                done={Boolean(plan)}
+                                                            />
+
+                                                            <TimelineStep
+                                                                title={
+                                                                    plan?.selectedResource
+                                                                        ? `Resource Selected — ${plan.selectedResource}`
+                                                                        : "Resource Selection"
+                                                                }
+                                                                done={Boolean(
+                                                                    plan &&
+                                                                    plan.selectedResource &&
+                                                                    isPlanApproved(
+                                                                        plan
+                                                                    )
+                                                                )}
+                                                            />
+
+                                                            <TimelineStep
+                                                                title="Emergency Resource Dispatched"
+                                                                done={isDispatched(
+                                                                    incident
+                                                                )}
+                                                            />
+
+                                                            <TimelineStep
+                                                                title="Response In Progress"
+                                                                done={isInProgress(
+                                                                    incident
+                                                                )}
+                                                            />
+
+                                                            <TimelineStep
+                                                                title="Incident Resolved"
+                                                                done={isResolved(
+                                                                    incident
+                                                                )}
+                                                                last
+                                                            />
+
+                                                        </div>
+
+                                                    </div>
+                                                );
+                                            })()}
+
                                         </div>
 
                                     )
@@ -942,5 +1538,97 @@ export default function UserDashboard() {
             </section>
 
         </main>
+    );
+}
+
+function TimelineStep({
+                          title,
+                          done,
+                          last = false
+                      }: {
+    title: string;
+    done: boolean;
+    last?: boolean;
+}) {
+    return (
+        <div
+            style={{
+                display: "flex",
+                gap: "12px",
+                minHeight: last ? "30px" : "48px"
+            }}
+        >
+
+            <div
+                style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center"
+                }}
+            >
+
+                <div
+                    style={{
+                        width: "25px",
+                        height: "25px",
+                        borderRadius: "50%",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background:
+                            done
+                                ? "#16a34a"
+                                : "#1e293b",
+                        border:
+                            done
+                                ? "none"
+                                : "1px solid #334155",
+                        color:
+                            done
+                                ? "white"
+                                : "#64748b",
+                        fontSize: "12px",
+                        fontWeight: "700"
+                    }}
+                >
+                    {done ? "✓" : "○"}
+                </div>
+
+
+                {!last && (
+                    <div
+                        style={{
+                            width: "2px",
+                            flex: 1,
+                            background:
+                                done
+                                    ? "#166534"
+                                    : "#1e293b",
+                            marginTop: "3px"
+                        }}
+                    />
+                )}
+
+            </div>
+
+
+            <div
+                style={{
+                    paddingTop: "3px",
+                    color:
+                        done
+                            ? "#e2e8f0"
+                            : "#64748b",
+                    fontSize: "13px",
+                    fontWeight:
+                        done
+                            ? "600"
+                            : "400"
+                }}
+            >
+                {title}
+            </div>
+
+        </div>
     );
 }
