@@ -1,19 +1,27 @@
 from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import BaseModel, Field
 
-from app.config import GEMINI_API_KEY
-from app.tools.incident_tools import get_incident
-from app.tools.hospital_tools import get_emergency_hospitals
 from app.config import GEMINI_API_KEY, GEMINI_MODEL
+
+
+# ============================================================
+# HOSPITAL DECISION MODEL
+# ============================================================
 
 class HospitalDecision(BaseModel):
 
     selected_hospital: str = Field(
-        description="Hospital name"
+        description="Name of the selected hospital"
     )
 
-    reasoning: str
+    reasoning: str = Field(
+        description="Reason for selecting this hospital"
+    )
 
+
+# ============================================================
+# GEMINI MODEL
+# ============================================================
 
 model = ChatGoogleGenerativeAI(
     model=GEMINI_MODEL,
@@ -21,61 +29,134 @@ model = ChatGoogleGenerativeAI(
     temperature=0
 )
 
+
 structured_model = model.with_structured_output(
     HospitalDecision
 )
 
 
+# ============================================================
+# HOSPITAL SELECTION
+# ============================================================
+
 def select_hospital(
-        incident_id,
-        triage):
+        incident,
+        triage,
+        hospitals):
 
-    incident = get_incident.invoke(
-        {"incident_id": incident_id}
-    )
+    # --------------------------------------------------------
+    # Check whether hospitals are available
+    # --------------------------------------------------------
 
-    hospitals = get_emergency_hospitals.invoke({})
+    if not hospitals:
+
+        return {
+            "selected_hospital": "",
+            "reasoning":
+                "No emergency hospitals are currently available."
+        }
+
+
+    # --------------------------------------------------------
+    # AI PROMPT
+    # --------------------------------------------------------
 
     prompt = f"""
 You are an emergency hospital allocation agent.
 
-Use the LIVE hospital information from the
-backend.
+Your task is to select the most appropriate
+hospital for the given emergency incident.
 
-Incident:
+You have been provided with the CURRENTLY AVAILABLE
+emergency hospitals from the emergency backend.
+
+You MUST select a hospital ONLY from the
+provided list.
+
+You MUST NOT invent a hospital.
+
+--------------------------------------------------
+INCIDENT
+--------------------------------------------------
+
 {incident}
 
-Triage:
+
+--------------------------------------------------
+TRIAGE RESULT
+--------------------------------------------------
+
 {triage}
 
-Currently available emergency hospitals:
+
+--------------------------------------------------
+CURRENTLY AVAILABLE EMERGENCY HOSPITALS
+--------------------------------------------------
+
 {hospitals}
 
-Select the best hospital.
 
-Consider:
+--------------------------------------------------
+SELECTION CRITERIA
+--------------------------------------------------
 
-- emergency availability
+Consider the following factors:
+
+- Emergency availability
 - ICU availability
-- available beds
-- hospital type
-- incident severity
-- number of people affected
-- geographic proximity
+- Available beds
+- Hospital type
+- Incident severity
+- Number of people affected
+- Medical capabilities
+- Geographic proximity to the incident
 
-Do NOT select a hospital that is:
 
-- FULL
-- closed
-- unavailable for emergency treatment
+--------------------------------------------------
+IMPORTANT RULES
+--------------------------------------------------
 
-You may ONLY select a hospital from the supplied list.
+1. Select ONLY a hospital from the supplied list.
 
-Never invent a hospital.
+2. NEVER invent a hospital name.
 
-Return the structured decision.
+3. NEVER select a hospital that is FULL.
+
+4. NEVER select a hospital that is closed.
+
+5. NEVER select a hospital that is unavailable
+   for emergency treatment.
+
+6. For critical incidents, prefer hospitals with
+   appropriate emergency and ICU capabilities.
+
+7. Consider the number of people affected.
+
+8. Consider geographical proximity when location
+   information is available.
+
+9. If there is no suitable hospital, return:
+
+   selected_hospital = ""
+
+10. Return ONLY the structured decision.
+
+
+Make the safest and most appropriate decision.
 """
 
-    result = structured_model.invoke(prompt)
+
+    # --------------------------------------------------------
+    # CALL GEMINI
+    # --------------------------------------------------------
+
+    result = structured_model.invoke(
+        prompt
+    )
+
+
+    # --------------------------------------------------------
+    # RETURN RESULT
+    # --------------------------------------------------------
 
     return result.model_dump()

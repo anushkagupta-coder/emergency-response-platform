@@ -4,9 +4,11 @@ import com.anushka.emergencyresponseplatform.model.*;
 import com.anushka.emergencyresponseplatform.repository.EmergencyResourceRepository;
 import com.anushka.emergencyresponseplatform.repository.HospitalRepository;
 import com.anushka.emergencyresponseplatform.repository.IncidentRepository;
-import org.springframework.stereotype.Service;
 import com.anushka.emergencyresponseplatform.repository.ResponsePlanRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -19,6 +21,7 @@ public class ResponsePlanningService {
     private final EmergencyResourceRepository resourceRepository;
     private final DispatchService dispatchService;
     private final ResponsePlanRepository responsePlanRepository;
+
     public ResponsePlanningService(
             IncidentRepository incidentRepository,
             HospitalRepository hospitalRepository,
@@ -125,16 +128,13 @@ public class ResponsePlanningService {
         ResponsePlan responsePlan =
                 new ResponsePlan();
 
-
         responsePlan.setIncident(
                 incident
         );
 
-
         responsePlan.setSeverity(
                 incident.getSeverity().name()
         );
-
 
         if (ambulance != null) {
 
@@ -143,21 +143,17 @@ public class ResponsePlanningService {
             );
         }
 
-
         responsePlan.setSelectedHospital(
                 hospital.getName()
         );
-
 
         responsePlan.setConflicts(
                 "[]"
         );
 
-
         responsePlan.setStatus(
                 ResponsePlanStatus.READY_FOR_APPROVAL
         );
-
 
         responsePlan.setReasoning(
                 String.join(
@@ -165,7 +161,6 @@ public class ResponsePlanningService {
                         reasoning
                 )
         );
-
 
         responsePlan.setFullPlan(
                 buildFullPlan(
@@ -177,15 +172,13 @@ public class ResponsePlanningService {
                 )
         );
 
-
         responsePlan.setCreatedAt(
-                java.time.LocalDateTime.now()
+                LocalDateTime.now()
         );
 
         responsePlan.setUpdatedAt(
-                java.time.LocalDateTime.now()
+                LocalDateTime.now()
         );
-
 
         return responsePlan;
     }
@@ -253,14 +246,12 @@ public class ResponsePlanningService {
                 hospitalRepository
                         .findByEmergencyAvailableTrue();
 
-
         if (hospitals.isEmpty()) {
 
             throw new RuntimeException(
                     "No emergency hospitals available"
             );
         }
-
 
         return hospitals.stream()
 
@@ -317,13 +308,10 @@ public class ResponsePlanningService {
                         hospital.getLongitude()
                 );
 
-
         double score = 100;
-
 
         // Prefer nearby hospitals
         score -= distance * 8;
-
 
         // Prefer trauma centers for critical incidents
         if (incident.getSeverity()
@@ -335,7 +323,6 @@ public class ResponsePlanningService {
             score += 40;
         }
 
-
         // ICU availability
         if (incident.getSeverity()
                 == Severity.CRITICAL) {
@@ -345,12 +332,10 @@ public class ResponsePlanningService {
                             * 5;
         }
 
-
         // General capacity
         score +=
                 hospital.getAvailableBeds()
                         * 0.1;
-
 
         return score;
     }
@@ -364,7 +349,6 @@ public class ResponsePlanningService {
             Incident incident) {
 
         ResourceType requiredType;
-
 
         if (incident.getType()
                 == IncidentType.ACCIDENT
@@ -380,19 +364,16 @@ public class ResponsePlanningService {
             return null;
         }
 
-
         List<EmergencyResource> resources =
                 resourceRepository.findByTypeAndStatus(
                         requiredType,
                         ResourceStatus.AVAILABLE
                 );
 
-
         if (resources.isEmpty()) {
 
             return null;
         }
-
 
         return resources.stream()
 
@@ -424,17 +405,11 @@ public class ResponsePlanningService {
 
         final int EARTH_RADIUS = 6371;
 
-
         double latDistance =
-                Math.toRadians(
-                        lat2 - lat1
-                );
+                Math.toRadians(lat2 - lat1);
 
         double lonDistance =
-                Math.toRadians(
-                        lon2 - lon1
-                );
-
+                Math.toRadians(lon2 - lon1);
 
         double a =
                 Math.sin(latDistance / 2)
@@ -454,18 +429,32 @@ public class ResponsePlanningService {
                                 *
                                 Math.sin(lonDistance / 2);
 
-
         double c =
                 2 * Math.atan2(
                         Math.sqrt(a),
                         Math.sqrt(1 - a)
                 );
 
-
         return EARTH_RADIUS * c;
     }
+// =====================================================
+// GET PENDING RESPONSE PLANS
+// ADMIN DASHBOARD
+// =====================================================
 
-    public ResponsePlan getPlanByIncidentId(Long incidentId) {
+    public List<ResponsePlan> getPendingPlans() {
+
+        return responsePlanRepository.findByStatus(
+                ResponsePlanStatus.READY_FOR_APPROVAL
+        );
+    }
+
+    // =====================================================
+    // GET RESPONSE PLAN
+    // =====================================================
+
+    public ResponsePlan getPlanByIncidentId(
+            Long incidentId) {
 
         return responsePlanRepository
                 .findByIncidentId(incidentId)
@@ -477,37 +466,203 @@ public class ResponsePlanningService {
                 );
     }
 
-    public ResponsePlan approvePlan(Long incidentId) {
 
-        ResponsePlan plan = getPlanByIncidentId(incidentId);
+    // =====================================================
+    // APPROVE + DISPATCH RESPONSE PLAN
+    // =====================================================
 
-        if (plan.getStatus() != ResponsePlanStatus.READY_FOR_APPROVAL) {
+    @Transactional
+    public ResponsePlan approvePlan(
+            Long incidentId) {
+
+        System.out.println(
+                "========================================"
+        );
+
+        System.out.println(
+                "🚨 APPROVING RESPONSE PLAN: "
+                        + incidentId
+        );
+
+        System.out.println(
+                "========================================"
+        );
+
+
+        // -------------------------------------------------
+        // 1. Get response plan
+        // -------------------------------------------------
+
+        ResponsePlan plan =
+                getPlanByIncidentId(
+                        incidentId
+                );
+
+
+        // -------------------------------------------------
+        // 2. Verify status
+        // -------------------------------------------------
+
+        if (plan.getStatus()
+                != ResponsePlanStatus.READY_FOR_APPROVAL) {
 
             throw new RuntimeException(
-                    "Only plans in READY_FOR_APPROVAL status can be approved"
+                    "Only plans in READY_FOR_APPROVAL "
+                            + "status can be approved"
             );
         }
 
-        plan.setStatus(ResponsePlanStatus.APPROVED);
-        plan.setUpdatedAt(java.time.LocalDateTime.now());
 
-        return responsePlanRepository.save(plan);
+        // -------------------------------------------------
+        // 3. Verify resource exists
+        // -------------------------------------------------
+
+        String selectedResource =
+                plan.getSelectedResource();
+
+        if (selectedResource == null
+                || selectedResource.isBlank()) {
+
+            throw new RuntimeException(
+                    "Cannot approve response plan: "
+                            + "no resource selected"
+            );
+        }
+
+
+        // -------------------------------------------------
+        // 4. APPROVE FIRST
+        //
+        // DispatchService requires the plan to be
+        // APPROVED before it can dispatch the resource.
+        // -------------------------------------------------
+
+        plan.setStatus(
+                ResponsePlanStatus.APPROVED
+        );
+
+        plan.setUpdatedAt(
+                LocalDateTime.now()
+        );
+
+        responsePlanRepository.save(
+                plan
+        );
+
+
+        System.out.println(
+                "✅ Response plan approved"
+        );
+
+
+        // -------------------------------------------------
+        // 5. ACTUALLY DISPATCH RESOURCE
+        // -------------------------------------------------
+
+        EmergencyResource dispatchedResource =
+                dispatchService.dispatchResource(
+                        incidentId
+                );
+
+
+        System.out.println(
+                "🚑 Resource dispatched: "
+                        + dispatchedResource.getResourceCode()
+        );
+
+
+        // -------------------------------------------------
+        // 6. Mark response plan as DISPATCHED
+        // -------------------------------------------------
+
+        plan.setStatus(
+                ResponsePlanStatus.DISPATCHED
+        );
+
+        plan.setUpdatedAt(
+                LocalDateTime.now()
+        );
+
+
+        // -------------------------------------------------
+        // 7. Save final state
+        // -------------------------------------------------
+
+        ResponsePlan savedPlan =
+                responsePlanRepository.save(
+                        plan
+                );
+
+
+        System.out.println(
+                "========================================"
+        );
+
+        System.out.println(
+                "✅ RESPONSE PLAN DISPATCHED"
+        );
+
+        System.out.println(
+                "Incident: "
+                        + incidentId
+        );
+
+        System.out.println(
+                "Resource: "
+                        + dispatchedResource.getResourceCode()
+        );
+
+        System.out.println(
+                "Hospital: "
+                        + plan.getSelectedHospital()
+        );
+
+        System.out.println(
+                "Status: "
+                        + savedPlan.getStatus()
+        );
+
+        System.out.println(
+                "========================================"
+        );
+
+
+        return savedPlan;
     }
 
-    public ResponsePlan rejectPlan(Long incidentId) {
 
-        ResponsePlan plan = getPlanByIncidentId(incidentId);
+    // =====================================================
+    // REJECT RESPONSE PLAN
+    // =====================================================
 
-        if (plan.getStatus() != ResponsePlanStatus.READY_FOR_APPROVAL) {
+    @Transactional
+    public ResponsePlan rejectPlan(
+            Long incidentId) {
+
+        ResponsePlan plan =
+                getPlanByIncidentId(
+                        incidentId
+                );
+
+        if (plan.getStatus()
+                != ResponsePlanStatus.READY_FOR_APPROVAL) {
 
             throw new RuntimeException(
-                    "Only plans in READY_FOR_APPROVAL status can be rejected"
+                    "Only plans in READY_FOR_APPROVAL "
+                            + "status can be rejected"
             );
         }
 
-        plan.setStatus(ResponsePlanStatus.REJECTED);
-        plan.setUpdatedAt(java.time.LocalDateTime.now());
+        plan.setStatus(
+                ResponsePlanStatus.REJECTED
+        );
 
-        return responsePlanRepository.save(plan);
+        plan.setUpdatedAt(
+                LocalDateTime.now()
+        );
+
+        return responsePlanRepository.save(
+                plan
+        );
     }
 }

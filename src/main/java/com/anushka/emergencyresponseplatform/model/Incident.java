@@ -1,6 +1,8 @@
 package com.anushka.emergencyresponseplatform.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -30,17 +32,32 @@ public class Incident {
 
     private LocalDateTime createdAt;
 
-    // Constructors
+
+    // ============================================================
+    // USER WHO REPORTED THE INCIDENT
+    // ============================================================
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reported_by_id")
+    @JsonIgnore
+    private User reportedBy;
+
+
+    // ============================================================
+    // CONSTRUCTORS
+    // ============================================================
 
     public Incident() {
     }
 
-    public Incident(IncidentType type,
-                    Severity severity,
-                    double latitude,
-                    double longitude,
-                    int peopleAffected,
-                    String description) {
+
+    public Incident(
+            IncidentType type,
+            Severity severity,
+            double latitude,
+            double longitude,
+            int peopleAffected,
+            String description) {
 
         this.type = type;
         this.severity = severity;
@@ -52,73 +69,106 @@ public class Incident {
         this.createdAt = LocalDateTime.now();
     }
 
-    // Getters and Setters
+
+    // ============================================================
+    // GETTERS
+    // ============================================================
 
     public Long getId() {
         return id;
     }
 
+
     public IncidentType getType() {
         return type;
     }
 
-    public void setType(IncidentType type) {
-        this.type = type;
-    }
 
     public Severity getSeverity() {
         return severity;
     }
 
-    public void setSeverity(Severity severity) {
-        this.severity = severity;
-    }
 
     public double getLatitude() {
         return latitude;
     }
 
-    public void setLatitude(double latitude) {
-        this.latitude = latitude;
-    }
 
     public double getLongitude() {
         return longitude;
     }
 
-    public void setLongitude(double longitude) {
-        this.longitude = longitude;
-    }
 
     public int getPeopleAffected() {
         return peopleAffected;
     }
 
-    public void setPeopleAffected(int peopleAffected) {
-        this.peopleAffected = peopleAffected;
-    }
 
     public String getDescription() {
         return description;
     }
 
-    public void setDescription(String description) {
-        this.description = description;
-    }
 
     public IncidentStatus getStatus() {
         return status;
     }
 
-    public void setStatus(IncidentStatus status) {
-        this.status = status;
-    }
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
 
+
+    public User getReportedBy() {
+        return reportedBy;
+    }
+
+
+    // ============================================================
+    // SETTERS
+    // ============================================================
+
+    public void setType(IncidentType type) {
+        this.type = type;
+    }
+
+
+    public void setSeverity(Severity severity) {
+        this.severity = severity;
+    }
+
+
+    public void setLatitude(double latitude) {
+        this.latitude = latitude;
+    }
+
+
+    public void setLongitude(double longitude) {
+        this.longitude = longitude;
+    }
+
+
+    public void setPeopleAffected(int peopleAffected) {
+        this.peopleAffected = peopleAffected;
+    }
+
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+
+    public void setStatus(IncidentStatus status) {
+        this.status = status;
+    }
+
+
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+
+    public void setReportedBy(User reportedBy) {
+        this.reportedBy = reportedBy;
     }
 }
