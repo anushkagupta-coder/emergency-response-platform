@@ -257,7 +257,7 @@ export default function ReportIncidentPage() {
                             ðŸ”¥ Fire
                         </option>
 
-                        <option value="MEDICAL">
+                        <option value="MEDICAL_EMERGENCY">
                             ðŸ¥ Medical Emergency
                         </option>
 

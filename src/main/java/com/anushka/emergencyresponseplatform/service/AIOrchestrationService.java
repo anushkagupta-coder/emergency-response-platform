@@ -7,9 +7,13 @@ import com.anushka.emergencyresponseplatform.model.ResponsePlan;
 import com.anushka.emergencyresponseplatform.model.ResponsePlanStatus;
 import com.anushka.emergencyresponseplatform.repository.IncidentRepository;
 import com.anushka.emergencyresponseplatform.repository.ResponsePlanRepository;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -29,80 +33,85 @@ public class AIOrchestrationService {
 
     private final HospitalService hospitalService;
 
+    private final String aiServiceUrl;
 
-    // ============================================================
-    // CONSTRUCTOR
-    // ============================================================
 
     public AIOrchestrationService(
             IncidentRepository incidentRepository,
             ResponsePlanRepository responsePlanRepository,
             EmergencyResourceService emergencyResourceService,
-            HospitalService hospitalService) {
+            HospitalService hospitalService,
+            @Value("${AI_SERVICE_URL:http://localhost:8000}") String aiServiceUrl) {
 
-        this.incidentRepository =
-                incidentRepository;
+        this.incidentRepository = incidentRepository;
+        this.responsePlanRepository = responsePlanRepository;
+        this.emergencyResourceService = emergencyResourceService;
+        this.hospitalService = hospitalService;
 
-        this.responsePlanRepository =
-                responsePlanRepository;
+        /*
+         * Remove a trailing slash if one exists.
+         *
+         * Example:
+         * http://localhost:8000/  ->  http://localhost:8000
+         */
+        this.aiServiceUrl = aiServiceUrl.replaceAll("/+$", "");
 
-        this.emergencyResourceService =
-                emergencyResourceService;
+        this.restClient = RestClient.builder()
+                .baseUrl(this.aiServiceUrl)
+                .build();
 
-        this.hospitalService =
-                hospitalService;
-
-        this.restClient =
-                RestClient.builder()
-                        .baseUrl("http://localhost:8000")
-                        .build();
+        System.out.println(
+                "AI Service URL configured as: "
+                        + this.aiServiceUrl
+        );
     }
 
 
-    // ============================================================
-    // ANALYZE INCIDENT
-    // ============================================================
+    public Map<String, Object> analyzeIncident(Long incidentId) {
 
-    public Map<String, Object> analyzeIncident(
-            Long incidentId) {
+        /*
+         * ---------------------------------------------------------
+         * 1. LOAD INCIDENT
+         * ---------------------------------------------------------
+         */
 
-
-        // --------------------------------------------------------
-        // 1. Get incident from MySQL
-        // --------------------------------------------------------
-
-        Incident incident =
-                incidentRepository
-                        .findById(incidentId)
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "Incident not found with id: "
-                                                + incidentId
-                                )
-                        );
+        Incident incident = incidentRepository
+                .findById(incidentId)
+                .orElseThrow(() ->
+                        new RuntimeException(
+                                "Incident not found with id: "
+                                        + incidentId
+                        )
+                );
 
 
-        // --------------------------------------------------------
-        // 2. Get currently available resources
-        // --------------------------------------------------------
+        /*
+         * ---------------------------------------------------------
+         * 2. LOAD AVAILABLE RESOURCES
+         * ---------------------------------------------------------
+         */
 
         List<EmergencyResource> resources =
                 emergencyResourceService
                         .getAvailableResources();
 
 
-        // --------------------------------------------------------
-        // 3. Get emergency hospitals
-        // --------------------------------------------------------
+        /*
+         * ---------------------------------------------------------
+         * 3. LOAD AVAILABLE HOSPITALS
+         * ---------------------------------------------------------
+         */
 
         List<Hospital> hospitals =
                 hospitalService
                         .getEmergencyHospitals();
 
 
-        // --------------------------------------------------------
-        // 4. Build AI payload
-        // --------------------------------------------------------
+        /*
+         * ---------------------------------------------------------
+         * 4. BUILD AI REQUEST PAYLOAD
+         * ---------------------------------------------------------
+         */
 
         Map<String, Object> payload =
                 new HashMap<>();
@@ -123,45 +132,182 @@ public class AIOrchestrationService {
         );
 
 
+        /*
+         * ---------------------------------------------------------
+         * 5. CALL FASTAPI AI SERVICE
+         * ---------------------------------------------------------
+         */
+
+        String analyzeUrl =
+                this.aiServiceUrl + "/analyze";
+
         System.out.println(
-                "🤖 Sending incident "
+                "================================================="
+        );
+
+        System.out.println(
+                "Sending incident "
                         + incidentId
                         + " to AI service"
         );
 
+        System.out.println(
+                "AI Service URL: "
+                        + analyzeUrl
+        );
 
-        // --------------------------------------------------------
-        // 5. Call Python AI service
-        // --------------------------------------------------------
+        System.out.println(
+                "Available resources: "
+                        + resources.size()
+        );
 
-        Map<String, Object> aiResponse =
-                restClient.post()
-                        .uri("/analyze")
-                        .body(payload)
-                        .retrieve()
-                        .body(
-                                new ParameterizedTypeReference<
-                                        Map<String, Object>>() {
-                                }
-                        );
+        System.out.println(
+                "Available hospitals: "
+                        + hospitals.size()
+        );
+
+        System.out.println(
+                "================================================="
+        );
 
 
-        // --------------------------------------------------------
-        // 6. Validate AI response
-        // --------------------------------------------------------
+        Map<String, Object> aiResponse;
 
-        if (aiResponse == null ||
-                aiResponse.isEmpty()) {
+        try {
+
+            aiResponse =
+                    restClient.post()
+                            .uri("/analyze")
+                            .body(payload)
+                            .retrieve()
+
+                            /*
+                             * Handle HTTP errors explicitly.
+                             */
+                            .onStatus(
+                                    HttpStatusCode::isError,
+                                    (request, response) -> {
+
+                                        String errorBody;
+
+                                        try {
+                                            errorBody =
+                                                    new String(
+                                                            response
+                                                                    .getBody()
+                                                                    .readAllBytes()
+                                                    );
+                                        } catch (Exception e) {
+                                            errorBody =
+                                                    "Unable to read AI service error body";
+                                        }
+
+                                        throw new RuntimeException(
+                                                "AI service returned HTTP "
+                                                        + response
+                                                        .getStatusCode()
+                                                        + " from "
+                                                        + analyzeUrl
+                                                        + ". Response: "
+                                                        + errorBody
+                                        );
+                                    }
+                            )
+
+                            .body(
+                                    new ParameterizedTypeReference<
+                                            Map<String, Object>>() {
+                                    }
+                            );
+
+
+        } catch (RestClientException e) {
+
+            System.err.println(
+                    "================================================="
+            );
+
+            System.err.println(
+                    "AI SERVICE REQUEST FAILED"
+            );
+
+            System.err.println(
+                    "URL: "
+                            + analyzeUrl
+            );
+
+            System.err.println(
+                    "Error: "
+                            + e.getMessage()
+            );
+
+            System.err.println(
+                    "================================================="
+            );
 
             throw new RuntimeException(
-                    "AI service returned an empty response"
+                    "Failed to communicate with AI service at "
+                            + analyzeUrl
+                            + ". Check that FastAPI is running and "
+                            + "the AI_SERVICE_URL is correct.",
+                    e
+            );
+
+        } catch (RuntimeException e) {
+
+            System.err.println(
+                    "================================================="
+            );
+
+            System.err.println(
+                    "AI SERVICE RETURNED AN ERROR"
+            );
+
+            System.err.println(
+                    "URL: "
+                            + analyzeUrl
+            );
+
+            System.err.println(
+                    "Error: "
+                            + e.getMessage()
+            );
+
+            System.err.println(
+                    "================================================="
+            );
+
+            throw e;
+        }
+
+
+        /*
+         * ---------------------------------------------------------
+         * 6. VALIDATE AI RESPONSE
+         * ---------------------------------------------------------
+         */
+
+        if (aiResponse == null || aiResponse.isEmpty()) {
+
+            throw new RuntimeException(
+                    "AI service returned an empty response from "
+                            + analyzeUrl
             );
         }
 
 
-        // --------------------------------------------------------
-        // 7. Save response plan
-        // --------------------------------------------------------
+        System.out.println(
+                "AI service returned a successful response "
+                        + "for incident: "
+                        + incidentId
+        );
+
+
+        /*
+         * ---------------------------------------------------------
+         * 7. SAVE RESPONSE PLAN
+         * ---------------------------------------------------------
+         */
 
         saveResponsePlan(
                 incident,
@@ -170,7 +316,7 @@ public class AIOrchestrationService {
 
 
         System.out.println(
-                "✅ AI analysis completed for incident: "
+                "AI analysis completed for incident: "
                         + incidentId
         );
 
@@ -179,9 +325,11 @@ public class AIOrchestrationService {
     }
 
 
-    // ============================================================
-    // SAVE RESPONSE PLAN
-    // ============================================================
+    /*
+     * ============================================================
+     * SAVE AI RESPONSE PLAN
+     * ============================================================
+     */
 
     private void saveResponsePlan(
             Incident incident,
@@ -189,10 +337,9 @@ public class AIOrchestrationService {
 
         try {
 
-
-            // ----------------------------------------------------
-            // Extract AI sections
-            // ----------------------------------------------------
+            /*
+             * Extract triage result.
+             */
 
             Map<String, Object> triage =
                     getMap(
@@ -201,12 +348,20 @@ public class AIOrchestrationService {
                     );
 
 
+            /*
+             * Extract resource decision.
+             */
+
             Map<String, Object> resource =
                     getMap(
                             aiResponse,
                             "resource"
                     );
 
+
+            /*
+             * Extract hospital decision.
+             */
 
             Map<String, Object> hospital =
                     getMap(
@@ -215,15 +370,18 @@ public class AIOrchestrationService {
                     );
 
 
+            /*
+             * Extract conflicts.
+             */
+
             Object conflicts =
-                    aiResponse.get(
-                            "conflicts"
-                    );
+                    aiResponse.get("conflicts");
 
 
-            // ----------------------------------------------------
-            // Find existing response plan
-            // ----------------------------------------------------
+            /*
+             * Find an existing response plan
+             * or create a new one.
+             */
 
             ResponsePlan responsePlan =
                     responsePlanRepository
@@ -235,18 +393,22 @@ public class AIOrchestrationService {
                             );
 
 
-            // ----------------------------------------------------
-            // Link incident
-            // ----------------------------------------------------
+            /*
+             * -----------------------------------------------------
+             * SET INCIDENT
+             * -----------------------------------------------------
+             */
 
             responsePlan.setIncident(
                     incident
             );
 
 
-            // ----------------------------------------------------
-            // Triage
-            // ----------------------------------------------------
+            /*
+             * -----------------------------------------------------
+             * SET TRIAGE SEVERITY
+             * -----------------------------------------------------
+             */
 
             responsePlan.setSeverity(
                     getString(
@@ -256,6 +418,12 @@ public class AIOrchestrationService {
             );
 
 
+            /*
+             * -----------------------------------------------------
+             * SET PRIORITY SCORE
+             * -----------------------------------------------------
+             */
+
             responsePlan.setPriorityScore(
                     getInteger(
                             triage,
@@ -264,9 +432,11 @@ public class AIOrchestrationService {
             );
 
 
-            // ----------------------------------------------------
-            // Resource
-            // ----------------------------------------------------
+            /*
+             * -----------------------------------------------------
+             * SET SELECTED RESOURCE
+             * -----------------------------------------------------
+             */
 
             responsePlan.setSelectedResource(
                     getString(
@@ -276,9 +446,11 @@ public class AIOrchestrationService {
             );
 
 
-            // ----------------------------------------------------
-            // Hospital
-            // ----------------------------------------------------
+            /*
+             * -----------------------------------------------------
+             * SET SELECTED HOSPITAL
+             * -----------------------------------------------------
+             */
 
             responsePlan.setSelectedHospital(
                     getString(
@@ -288,9 +460,11 @@ public class AIOrchestrationService {
             );
 
 
-            // ----------------------------------------------------
-            // Conflicts
-            // ----------------------------------------------------
+            /*
+             * -----------------------------------------------------
+             * SET CONFLICTS
+             * -----------------------------------------------------
+             */
 
             responsePlan.setConflicts(
                     conflicts != null
@@ -299,18 +473,22 @@ public class AIOrchestrationService {
             );
 
 
-            // ----------------------------------------------------
-            // Status
-            // ----------------------------------------------------
+            /*
+             * -----------------------------------------------------
+             * SET STATUS
+             * -----------------------------------------------------
+             */
 
             responsePlan.setStatus(
                     ResponsePlanStatus.READY_FOR_APPROVAL
             );
 
 
-            // ----------------------------------------------------
-            // Reasoning
-            // ----------------------------------------------------
+            /*
+             * -----------------------------------------------------
+             * SET TRIAGE REASONING
+             * -----------------------------------------------------
+             */
 
             responsePlan.setReasoning(
                     getString(
@@ -320,18 +498,22 @@ public class AIOrchestrationService {
             );
 
 
-            // ----------------------------------------------------
-            // Store complete AI response
-            // ----------------------------------------------------
+            /*
+             * -----------------------------------------------------
+             * SAVE COMPLETE AI RESPONSE
+             * -----------------------------------------------------
+             */
 
             responsePlan.setFullPlan(
                     aiResponse.toString()
             );
 
 
-            // ----------------------------------------------------
-            // Timestamps
-            // ----------------------------------------------------
+            /*
+             * -----------------------------------------------------
+             * TIMESTAMPS
+             * -----------------------------------------------------
+             */
 
             LocalDateTime now =
                     LocalDateTime.now();
@@ -350,9 +532,11 @@ public class AIOrchestrationService {
             );
 
 
-            // ----------------------------------------------------
-            // Save
-            // ----------------------------------------------------
+            /*
+             * -----------------------------------------------------
+             * SAVE TO DATABASE
+             * -----------------------------------------------------
+             */
 
             responsePlanRepository.save(
                     responsePlan
@@ -360,12 +544,20 @@ public class AIOrchestrationService {
 
 
             System.out.println(
-                    "✅ AI response plan saved for incident: "
+                    "AI response plan saved for incident: "
                             + incident.getId()
             );
 
 
         } catch (Exception e) {
+
+            System.err.println(
+                    "Failed to save AI response plan "
+                            + "for incident: "
+                            + incident.getId()
+            );
+
+            e.printStackTrace();
 
             throw new RuntimeException(
                     "Failed to save AI response plan",
@@ -375,9 +567,11 @@ public class AIOrchestrationService {
     }
 
 
-    // ============================================================
-    // GET MAP
-    // ============================================================
+    /*
+     * ============================================================
+     * HELPER: GET MAP
+     * ============================================================
+     */
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> getMap(
@@ -387,20 +581,20 @@ public class AIOrchestrationService {
         Object value =
                 parent.get(key);
 
-
         if (value instanceof Map<?, ?>) {
 
             return (Map<String, Object>) value;
         }
 
-
         return Map.of();
     }
 
 
-    // ============================================================
-    // GET STRING
-    // ============================================================
+    /*
+     * ============================================================
+     * HELPER: GET STRING
+     * ============================================================
+     */
 
     private String getString(
             Map<String, Object> map,
@@ -409,16 +603,17 @@ public class AIOrchestrationService {
         Object value =
                 map.get(key);
 
-
         return value != null
                 ? value.toString()
                 : null;
     }
 
 
-    // ============================================================
-    // GET INTEGER
-    // ============================================================
+    /*
+     * ============================================================
+     * HELPER: GET INTEGER
+     * ============================================================
+     */
 
     private Integer getInteger(
             Map<String, Object> map,
@@ -444,7 +639,12 @@ public class AIOrchestrationService {
 
             } catch (NumberFormatException ignored) {
 
-                // Ignore invalid integer
+                System.err.println(
+                        "Invalid integer value for key '"
+                                + key
+                                + "': "
+                                + value
+                );
             }
         }
 
