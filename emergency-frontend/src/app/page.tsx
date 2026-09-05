@@ -1,4 +1,6 @@
-"use client";
+﻿"use client";
+
+import API_URL from "@/lib/api";
 
 import { useEffect, useState } from "react";
 
@@ -97,7 +99,7 @@ export default function Home() {
 
             const response =
                 await fetch(
-                    "http://localhost:8080/api/incidents"
+                    `${API_URL}/api/incidents`
                 );
 
             if (!response.ok) {
@@ -134,7 +136,7 @@ const fetchResources = async () => {
 
         const response =
             await fetch(
-                "http://localhost:8080/api/resources"
+                `${API_URL}/api/resources`
             );
 
         if (!response.ok) {
@@ -175,7 +177,7 @@ const fetchResources = async () => {
             try {
 
                 const response = await fetch(
-                    `http://localhost:8080/api/response-plans/incident/${incident.id}`
+                    `${API_URL}/api/response-plans/incident/${incident.id}`
                 );
 
                 // Incident may not have a response plan yet
@@ -286,7 +288,7 @@ const fetchResources = async () => {
 
                 // 1. Fetch incidents
                 const incidentsResponse = await fetch(
-                    "http://localhost:8080/api/incidents"
+                    `${API_URL}/api/incidents`
                 );
 
                 if (!incidentsResponse.ok) {
@@ -300,7 +302,7 @@ const fetchResources = async () => {
 
                 // 2. Fetch resources
                 const resourcesResponse = await fetch(
-                    "http://localhost:8080/api/resources"
+                    `${API_URL}/api/resources`
                 );
 
                 if (!resourcesResponse.ok) {
@@ -372,7 +374,7 @@ const fetchResources = async () => {
 
                 const response =
                     await fetch(
-                        `http://localhost:8080/api/ai/analyze/${incidentId}`,
+                        `${API_URL}/api/ai/analyze/${incidentId}`,
                         {
                             method: "POST",
                         }
@@ -457,7 +459,7 @@ const fetchResources = async () => {
 
                 const response =
                     await fetch(
-                        `http://localhost:8080/api/response-plans/incident/${incidentId}/${action}`,
+                        `${API_URL}/api/response-plans/incident/${incidentId}/${action}`,
                         {
                             method: "POST",
                         }
@@ -528,8 +530,8 @@ const fetchResources = async () => {
 
                 alert(
                     action === "approve"
-                        ? "✅ Response plan approved!"
-                        : "❌ Response plan rejected!"
+                        ? "âœ… Response plan approved!"
+                        : "âŒ Response plan rejected!"
                 );
 
 
@@ -562,7 +564,7 @@ const fetchResources = async () => {
 
                 const response =
                     await fetch(
-                        `http://localhost:8080/api/dispatch/${incidentId}`,
+                        `${API_URL}/api/dispatch/${incidentId}`,
                         {
                             method: "POST",
                         }
@@ -606,7 +608,7 @@ const fetchResources = async () => {
                 await fetchResources();
 
                 alert(
-                    `🚑 ${resource.resourceCode} dispatched successfully!`
+                    `ðŸš‘ ${resource.resourceCode} dispatched successfully!`
                 );
 
             } catch (error) {
@@ -617,7 +619,7 @@ const fetchResources = async () => {
                 );
 
                 alert(
-                    "❌ Dispatch failed. Check the backend."
+                    "âŒ Dispatch failed. Check the backend."
                 );
 
             } finally {
@@ -660,7 +662,7 @@ const fetchResources = async () => {
 
                 <div className="logo">
 
-                    🚨
+                    ðŸš¨
 
                     <span>
                         Emergency
@@ -674,23 +676,23 @@ const fetchResources = async () => {
                 <nav>
 
                     <a className="active">
-                        📊 Dashboard
+                        ðŸ“Š Dashboard
                     </a>
 
                     <a>
-                        🚨 Incidents
+                        ðŸš¨ Incidents
                     </a>
 
                     <a>
-                        🚑 Resources
+                        ðŸš‘ Resources
                     </a>
 
                     <a>
-                        🏥 Hospitals
+                        ðŸ¥ Hospitals
                     </a>
 
                     <a>
-                        🤖 AI Response Plans
+                        ðŸ¤– AI Response Plans
                     </a>
 
                 </nav>
@@ -766,7 +768,7 @@ const fetchResources = async () => {
                     <div className="stat-card">
 
                         <span className="stat-icon red">
-                            🚨
+                            ðŸš¨
                         </span>
 
                         <div>
@@ -787,7 +789,7 @@ const fetchResources = async () => {
                     <div className="stat-card">
 
                         <span className="stat-icon orange">
-                            ⚠️
+                            âš ï¸
                         </span>
 
                         <div>
@@ -816,7 +818,7 @@ const fetchResources = async () => {
                     <div className="stat-card">
 
                         <span className="stat-icon blue">
-                            👥
+                            ðŸ‘¥
                         </span>
 
                         <div>
@@ -846,7 +848,7 @@ const fetchResources = async () => {
                     <div className="stat-card">
 
                         <span className="stat-icon green">
-                            🟢
+                            ðŸŸ¢
                         </span>
 
                         <div>
@@ -894,7 +896,7 @@ const fetchResources = async () => {
                             className="refresh-button"
                             onClick={fetchResources}
                         >
-                            ↻ Refresh
+                            â†» Refresh
                         </button>
 
                     </div>
@@ -915,10 +917,10 @@ const fetchResources = async () => {
 
                                         <div className="resource-icon">
                                             {resource.type === "AMBULANCE"
-                                                ? "🚑"
+                                                ? "ðŸš‘"
                                                 : resource.type === "POLICE_UNIT"
-                                                    ? "👮"
-                                                    : "🚒"}
+                                                    ? "ðŸ‘®"
+                                                    : "ðŸš’"}
                                         </div>
 
                                         <div className="resource-code">
@@ -968,7 +970,7 @@ const fetchResources = async () => {
 
                                     <div className="resource-location">
 
-                                        📍{" "}
+                                        ðŸ“{" "}
                                         {resource.latitude.toFixed(4)}
                                         {", "}
                                         {resource.longitude.toFixed(4)}
@@ -1012,7 +1014,7 @@ const fetchResources = async () => {
                             className="refresh-button"
                             onClick={fetchIncidents}
                         >
-                            ↻ Refresh
+                            â†» Refresh
                         </button>
 
                     </div>
@@ -1064,10 +1066,10 @@ const fetchResources = async () => {
                                                 <h3>
 
                                                     {incident.type === "FIRE"
-                                                        ? "🔥"
+                                                        ? "ðŸ”¥"
                                                         : incident.type === "ACCIDENT"
-                                                            ? "🚗"
-                                                            : "🚨"}
+                                                            ? "ðŸš—"
+                                                            : "ðŸš¨"}
 
                                                     {" "}
 
@@ -1108,7 +1110,7 @@ const fetchResources = async () => {
                                             <div>
 
                                                 <span>
-                                                    👥
+                                                    ðŸ‘¥
                                                 </span>
 
                                                 <div>
@@ -1129,7 +1131,7 @@ const fetchResources = async () => {
                                             <div>
 
                                                 <span>
-                                                    📍
+                                                    ðŸ“
                                                 </span>
 
                                                 <div>
@@ -1160,7 +1162,7 @@ const fetchResources = async () => {
                                             <div>
 
                                                 <span>
-                                                    ●
+                                                    â—
                                                 </span>
 
                                                 <div>
@@ -1200,8 +1202,8 @@ const fetchResources = async () => {
 
                                             {analyzingId ===
                                             incident.id
-                                                ? "🤖 Analyzing..."
-                                                : "🤖 Analyze with AI"}
+                                                ? "ðŸ¤– Analyzing..."
+                                                : "ðŸ¤– Analyze with AI"}
 
                                         </button>
 
@@ -1220,7 +1222,7 @@ const fetchResources = async () => {
                                                 <div className="ai-result-header">
 
                                                     <h4>
-                                                        🤖 AI Response Plan
+                                                        ðŸ¤– AI Response Plan
                                                     </h4>
 
 
@@ -1242,7 +1244,7 @@ const fetchResources = async () => {
                                                 <div className="ai-section">
 
                                                     <h5>
-                                                        🚨 Triage
+                                                        ðŸš¨ Triage
                                                     </h5>
 
 
@@ -1334,7 +1336,7 @@ const fetchResources = async () => {
                                                 <div className="ai-section">
 
                                                     <h5>
-                                                        🚑 Resource
+                                                        ðŸš‘ Resource
                                                     </h5>
 
 
@@ -1371,7 +1373,7 @@ const fetchResources = async () => {
                                                 <div className="ai-section">
 
                                                     <h5>
-                                                        🏥 Hospital
+                                                        ðŸ¥ Hospital
                                                     </h5>
 
 
@@ -1408,7 +1410,7 @@ const fetchResources = async () => {
                                                 <div className="ai-section">
 
                                                     <h5>
-                                                        ⚠️ Conflicts
+                                                        âš ï¸ Conflicts
                                                     </h5>
 
 
@@ -1419,7 +1421,7 @@ const fetchResources = async () => {
                                                         0 ? (
 
                                                             <p className="no-conflicts">
-                                                                ✅ No conflicts detected
+                                                                âœ… No conflicts detected
                                                             </p>
 
                                                         ) : (
@@ -1464,7 +1466,7 @@ const fetchResources = async () => {
                                                 <div className="ai-section">
 
                                                     <h5>
-                                                        📋 Response Plan Decision
+                                                        ðŸ“‹ Response Plan Decision
                                                     </h5>
 
 
@@ -1514,7 +1516,7 @@ const fetchResources = async () => {
                                                                     {actionId ===
                                                                     incident.id
                                                                         ? "Processing..."
-                                                                        : "✅ Approve Plan"}
+                                                                        : "âœ… Approve Plan"}
 
                                                                 </button>
 
@@ -1550,7 +1552,7 @@ const fetchResources = async () => {
                                                                     {actionId ===
                                                                     incident.id
                                                                         ? "Processing..."
-                                                                        : "❌ Reject Plan"}
+                                                                        : "âŒ Reject Plan"}
 
                                                                 </button>
 
@@ -1585,7 +1587,7 @@ const fetchResources = async () => {
                                                                             marginBottom: "15px",
                                                                         }}
                                                                     >
-                                                                        ✅ Response plan approved and ready for dispatch.
+                                                                        âœ… Response plan approved and ready for dispatch.
                                                                     </div>
 
                                                                     <button
@@ -1609,8 +1611,8 @@ const fetchResources = async () => {
                                                                     >
 
                                                                         {dispatchingId === incident.id
-                                                                            ? "🚑 Dispatching..."
-                                                                            : "🚑 Dispatch Resource"}
+                                                                            ? "ðŸš‘ Dispatching..."
+                                                                            : "ðŸš‘ Dispatch Resource"}
 
                                                                     </button>
                                                                 </>
@@ -1636,7 +1638,7 @@ const fetchResources = async () => {
                                                                             marginBottom: "10px",
                                                                         }}
                                                                     >
-                                                                        🚑 Resource Dispatched
+                                                                        ðŸš‘ Resource Dispatched
                                                                     </div>
 
                                                                     <div
@@ -1703,7 +1705,7 @@ const fetchResources = async () => {
                                                             }}
                                                         >
 
-                                                            ❌ Response plan rejected.
+                                                            âŒ Response plan rejected.
 
                                                         </div>
 
@@ -1732,3 +1734,4 @@ const fetchResources = async () => {
         </main>
     );
 }
+

@@ -1,4 +1,6 @@
-"use client";
+﻿"use client";
+
+import API_URL from "@/lib/api";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -88,7 +90,7 @@ export default function UserDashboard() {
             setError("");
 
             const response = await fetch(
-                "http://localhost:8080/api/incidents/my",
+                `${API_URL}/api/incidents/my`,
                 {
                     method: "GET",
                     headers: {
@@ -149,7 +151,7 @@ export default function UserDashboard() {
             try {
 
                 const response = await fetch(
-                    `http://localhost:8080/api/response-plans/incident/${incident.id}`
+                    `${API_URL}/api/response-plans/incident/${incident.id}`
                 );
 
                 // An incident may not have a response plan yet.
@@ -193,7 +195,7 @@ export default function UserDashboard() {
             setError("");
 
             const response = await fetch(
-                "http://localhost:8080/api/incidents/my",
+                `${API_URL}/api/incidents/my`,
                 {
                     method: "GET",
                     headers: {
@@ -408,7 +410,7 @@ export default function UserDashboard() {
                 title: "Incident Resolved",
                 message:
                     "Your emergency response has been completed.",
-                icon: "✅",
+                icon: "âœ…",
                 color: "#22c55e"
             };
         }
@@ -419,7 +421,7 @@ export default function UserDashboard() {
                 message: plan?.selectedResource
                     ? `${plan.selectedResource} has been dispatched to your location.`
                     : "An emergency response resource has been dispatched to your location.",
-                icon: "🚑",
+                icon: "ðŸš‘",
                 color: "#60a5fa"
             };
         }
@@ -429,7 +431,7 @@ export default function UserDashboard() {
                 title: "Response In Progress",
                 message:
                     "Emergency responders are currently handling your incident.",
-                icon: "🚨",
+                icon: "ðŸš¨",
                 color: "#f59e0b"
             };
         }
@@ -440,7 +442,7 @@ export default function UserDashboard() {
                 message: plan.selectedResource
                     ? `${plan.selectedResource} has been selected and is ready for dispatch.`
                     : "Your emergency response plan has been approved.",
-                icon: "✅",
+                icon: "âœ…",
                 color: "#22c55e"
             };
         }
@@ -450,7 +452,7 @@ export default function UserDashboard() {
                 title: "Response Plan Rejected",
                 message:
                     "The response plan was rejected and requires further review.",
-                icon: "❌",
+                icon: "âŒ",
                 color: "#ef4444"
             };
         }
@@ -460,7 +462,7 @@ export default function UserDashboard() {
                 title: "AI Analysis Completed",
                 message:
                     "Your emergency has been analyzed and is waiting for response-team approval.",
-                icon: "🤖",
+                icon: "ðŸ¤–",
                 color: "#a78bfa"
             };
         }
@@ -469,7 +471,7 @@ export default function UserDashboard() {
             title: "Report Received",
             message:
                 "Your emergency report has been received. The response team is reviewing it.",
-            icon: "⏳",
+            icon: "â³",
             color: "#f59e0b"
         };
     };
@@ -533,7 +535,7 @@ export default function UserDashboard() {
                             margin: 0
                         }}
                     >
-                        🚨 Emergency Response
+                        ðŸš¨ Emergency Response
                     </h1>
 
                     <p
@@ -557,7 +559,7 @@ export default function UserDashboard() {
                 >
 
                     <span>
-                        👤 {name}
+                        ðŸ‘¤ {name}
                     </span>
 
                     <button
@@ -599,7 +601,7 @@ export default function UserDashboard() {
                 <div>
 
                     <h2>
-                        Welcome, {name} 👋
+                        Welcome, {name} ðŸ‘‹
                     </h2>
 
                     <p
@@ -645,7 +647,7 @@ export default function UserDashboard() {
                             cursor: "pointer"
                         }}
                     >
-                        🚨 Report an Emergency
+                        ðŸš¨ Report an Emergency
                     </button>
 
 
@@ -666,7 +668,7 @@ export default function UserDashboard() {
                             cursor: "pointer"
                         }}
                     >
-                        🔄 Refresh
+                        ðŸ”„ Refresh
                     </button>
 
                 </div>
@@ -705,7 +707,7 @@ export default function UserDashboard() {
                                 margin: 0
                             }}
                         >
-                            📋 Total Reports
+                            ðŸ“‹ Total Reports
                         </p>
 
                         <h2
@@ -739,7 +741,7 @@ export default function UserDashboard() {
                                 margin: 0
                             }}
                         >
-                            🟢 Active Incidents
+                            ðŸŸ¢ Active Incidents
                         </p>
 
                         <h2
@@ -773,7 +775,7 @@ export default function UserDashboard() {
                                 margin: 0
                             }}
                         >
-                            👥 People Affected
+                            ðŸ‘¥ People Affected
                         </p>
 
                         <h2
@@ -808,7 +810,7 @@ export default function UserDashboard() {
                         }}
                     >
 
-                        ⚠️ You have{" "}
+                        âš ï¸ You have{" "}
                         <strong>
                             {highSeverityCount}
                         </strong>{" "}
@@ -833,7 +835,7 @@ export default function UserDashboard() {
                 >
 
                     <h2>
-                        📋 My Reported Incidents
+                        ðŸ“‹ My Reported Incidents
                     </h2>
 
 
@@ -878,7 +880,7 @@ export default function UserDashboard() {
                                 color: "#fca5a5"
                             }}
                         >
-                            ❌ {error}
+                            âŒ {error}
                         </div>
 
                     )}
@@ -912,7 +914,7 @@ export default function UserDashboard() {
                                             "40px"
                                     }}
                                 >
-                                    📭
+                                    ðŸ“­
                                 </div>
 
                                 <h3>
@@ -989,7 +991,7 @@ export default function UserDashboard() {
                                                                 0
                                                         }}
                                                     >
-                                                        🚨{" "}
+                                                        ðŸš¨{" "}
                                                         {
                                                             incident.type
                                                         }
@@ -1112,7 +1114,7 @@ export default function UserDashboard() {
                                                     </small>
 
                                                     <strong>
-                                                        👥{" "}
+                                                        ðŸ‘¥{" "}
                                                         {
                                                             incident.peopleAffected
                                                         }
@@ -1140,7 +1142,7 @@ export default function UserDashboard() {
                                                                 "13px"
                                                         }}
                                                     >
-                                                        📍{" "}
+                                                        ðŸ“{" "}
                                                         {
                                                             incident.latitude
                                                         }
@@ -1316,7 +1318,7 @@ export default function UserDashboard() {
                                                                             "14px"
                                                                     }}
                                                                 >
-                                                                    🤖 AI Response Plan
+                                                                    ðŸ¤– AI Response Plan
                                                                 </div>
 
 
@@ -1468,7 +1470,7 @@ export default function UserDashboard() {
                                                                         "18px"
                                                                 }}
                                                             >
-                                                                📍 Response Timeline
+                                                                ðŸ“ Response Timeline
                                                             </div>
 
 
@@ -1485,7 +1487,7 @@ export default function UserDashboard() {
                                                             <TimelineStep
                                                                 title={
                                                                     plan?.selectedResource
-                                                                        ? `Resource Selected — ${plan.selectedResource}`
+                                                                        ? `Resource Selected â€” ${plan.selectedResource}`
                                                                         : "Resource Selection"
                                                                 }
                                                                 done={Boolean(
@@ -1591,7 +1593,7 @@ function TimelineStep({
                         fontWeight: "700"
                     }}
                 >
-                    {done ? "✓" : "○"}
+                    {done ? "âœ“" : "â—‹"}
                 </div>
 
 
@@ -1632,5 +1634,7 @@ function TimelineStep({
         </div>
     );
 }
+
+
 
 

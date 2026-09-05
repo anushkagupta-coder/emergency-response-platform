@@ -1,4 +1,6 @@
-"use client";
+﻿"use client";
+
+import API_URL from "@/lib/api";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -23,7 +25,7 @@ export default function LoginPage() {
         try {
 
             const response = await fetch(
-                "http://localhost:8080/api/auth/login",
+                `${API_URL}/api/auth/login`,
                 {
                     method: "POST",
 
@@ -128,7 +130,7 @@ export default function LoginPage() {
                         marginBottom: "8px"
                     }}
                 >
-                    🚨 Emergency Response
+                    ðŸš¨ Emergency Response
                 </h1>
 
                 <p
@@ -202,7 +204,7 @@ export default function LoginPage() {
                                 marginBottom: "15px"
                             }}
                         >
-                            ❌ {error}
+                            âŒ {error}
                         </p>
                     )}
 
@@ -236,3 +238,4 @@ export default function LoginPage() {
         </main>
     );
 }
+

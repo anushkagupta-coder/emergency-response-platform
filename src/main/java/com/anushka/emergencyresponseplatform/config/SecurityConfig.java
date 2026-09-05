@@ -1,7 +1,9 @@
 package com.anushka.emergencyresponseplatform.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -11,22 +13,24 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 
+import java.util.Arrays;
 import java.util.List;
+
 @EnableMethodSecurity
 @Configuration
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
+    @Value("${FRONTEND_URL:http://localhost:3000}")
+    private String frontendUrl;
+
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter) {
 
-        this.jwtAuthenticationFilter =
-                jwtAuthenticationFilter;
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
     }
-
 
     // =====================================================
     // PASSWORD ENCODER
@@ -34,10 +38,8 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-
         return new BCryptPasswordEncoder();
     }
-
 
     // =====================================================
     // SECURITY FILTER CHAIN
@@ -49,7 +51,10 @@ public class SecurityConfig {
 
         http
 
+                // =================================================
                 // CORS
+                // =================================================
+
                 .cors(cors -> {})
 
                 // JWT authentication does not use CSRF tokens
@@ -73,6 +78,11 @@ public class SecurityConfig {
                                 "/api/auth/**"
                         ).permitAll()
 
+                        // Health check is public
+                        .requestMatchers(
+                                "/api/health"
+                        ).permitAll()
+
                         // Admin-only endpoints
                         .requestMatchers(
                                 "/api/admin/**"
@@ -94,7 +104,6 @@ public class SecurityConfig {
         return http.build();
     }
 
-
     // =====================================================
     // CORS CONFIGURATION
     // =====================================================
@@ -105,9 +114,23 @@ public class SecurityConfig {
         CorsConfiguration configuration =
                 new CorsConfiguration();
 
-        configuration.setAllowedOrigins(
-                List.of("http://localhost:3000")
-        );
+        /*
+         * FRONTEND_URL is configured in Render.
+         *
+         * Local:
+         * FRONTEND_URL=http://localhost:3000
+         *
+         * Production:
+         * FRONTEND_URL=https://your-project.vercel.app
+         */
+        List<String> allowedOrigins = Arrays.stream(
+                        frontendUrl.split(",")
+                )
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList();
+
+        configuration.setAllowedOrigins(allowedOrigins);
 
         configuration.setAllowedMethods(
                 List.of(

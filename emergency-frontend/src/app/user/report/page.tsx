@@ -1,4 +1,6 @@
-"use client";
+﻿"use client";
+
+import API_URL from "@/lib/api";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -87,7 +89,7 @@ export default function ReportIncidentPage() {
         try {
 
             const response = await fetch(
-                "http://localhost:8080/api/incidents",
+                `${API_URL}/api/incidents`,
                 {
                     method: "POST",
 
@@ -140,7 +142,7 @@ export default function ReportIncidentPage() {
 
 
             setMessage(
-                "🚨 Emergency reported successfully!"
+                "ðŸš¨ Emergency reported successfully!"
             );
 
 
@@ -200,14 +202,14 @@ export default function ReportIncidentPage() {
                         fontSize: "15px"
                     }}
                 >
-                    ← Back to Dashboard
+                    â† Back to Dashboard
                 </button>
 
 
                 {/* HEADER */}
 
                 <h1>
-                    🚨 Report an Emergency
+                    ðŸš¨ Report an Emergency
                 </h1>
 
                 <p
@@ -248,19 +250,19 @@ export default function ReportIncidentPage() {
                     >
 
                         <option value="ACCIDENT">
-                            🚑 Accident
+                            ðŸš‘ Accident
                         </option>
 
                         <option value="FIRE">
-                            🔥 Fire
+                            ðŸ”¥ Fire
                         </option>
 
                         <option value="MEDICAL">
-                            🏥 Medical Emergency
+                            ðŸ¥ Medical Emergency
                         </option>
 
                         <option value="OTHER">
-                            ⚠️ Other
+                            âš ï¸ Other
                         </option>
 
                     </select>
@@ -382,7 +384,7 @@ export default function ReportIncidentPage() {
                             cursor: "pointer"
                         }}
                     >
-                        📍 Use My Current Location
+                        ðŸ“ Use My Current Location
                     </button>
 
 
@@ -441,7 +443,7 @@ export default function ReportIncidentPage() {
                                 marginBottom: "20px"
                             }}
                         >
-                            ❌ {error}
+                            âŒ {error}
                         </div>
 
                     )}
@@ -473,7 +475,7 @@ export default function ReportIncidentPage() {
 
                         {loading
                             ? "Reporting..."
-                            : "🚨 Report Emergency"}
+                            : "ðŸš¨ Report Emergency"}
 
                     </button>
 
@@ -510,3 +512,4 @@ const inputStyle = {
 
     boxSizing: "border-box" as const
 };
+
