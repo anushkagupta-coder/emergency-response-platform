@@ -1,0 +1,35 @@
+# Git
+.git
+.gitignore
+.github
+
+# IntelliJ
+.idea
+*.iml
+
+# Maven
+target/
+.mvn/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Frontend
+emergency-frontend/node_modules/
+emergency-frontend/.next/
+emergency-frontend/out/
+emergency-frontend/.env.local
+
+# AI
+emergency-ai/.venv/
+emergency-ai/__pycache__/
+emergency-ai/**/__pycache__/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
