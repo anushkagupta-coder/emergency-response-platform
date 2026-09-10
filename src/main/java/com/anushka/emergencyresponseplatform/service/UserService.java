@@ -4,6 +4,7 @@ import com.anushka.emergencyresponseplatform.model.User;
 import com.anushka.emergencyresponseplatform.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import com.anushka.emergencyresponseplatform.model.UserRole;
 
 @Service
 public class UserService {
@@ -32,6 +33,11 @@ public class UserService {
             );
         }
 
+        // Every public registration creates a normal USER.
+        // ADMIN accounts should be created separately.
+        user.setRole(UserRole.USER);
+
+        // Hash password before saving
         user.setPassword(
                 passwordEncoder.encode(
                         user.getPassword()
@@ -40,7 +46,6 @@ public class UserService {
 
         return userRepository.save(user);
     }
-
 
     // =====================================================
     // LOGIN

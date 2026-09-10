@@ -29,12 +29,24 @@ public class AuthController {
     // =====================================================
 
     @PostMapping("/register")
-    public ResponseEntity<User> register(
+    public ResponseEntity<LoginResponse> register(
             @RequestBody User user) {
 
-        return ResponseEntity.ok(
-                userService.registerUser(user)
+        User registeredUser = userService.registerUser(user);
+
+        String token = jwtService.generateToken(
+                registeredUser.getEmail(),
+                registeredUser.getRole().name()
         );
+
+        LoginResponse response = new LoginResponse(
+                token,
+                registeredUser.getName(),
+                registeredUser.getEmail(),
+                registeredUser.getRole().name()
+        );
+
+        return ResponseEntity.ok(response);
     }
 
 

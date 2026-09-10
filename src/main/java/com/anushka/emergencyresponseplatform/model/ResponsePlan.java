@@ -37,8 +37,7 @@ public class ResponsePlan {
     @Column(columnDefinition = "TEXT")
     private String reasoning;
 
-    @Lob
-    @Column(columnDefinition = "LONGTEXT")
+    @Column(columnDefinition = "TEXT")
     private String fullPlan;
 
     private LocalDateTime createdAt;
