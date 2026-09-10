@@ -285,7 +285,7 @@ export default function AdminPage() {
             setShowAddResource(false);
 
             alert(
-                `âœ… ${createdResource.resourceCode} added successfully!`
+                `SUCCESS ${createdResource.resourceCode} added successfully!`
             );
 
         } catch (error) {
@@ -296,7 +296,7 @@ export default function AdminPage() {
             );
 
             alert(
-                "âŒ Failed to add resource."
+                "ERROR Failed to add resource."
             );
 
         } finally {
@@ -355,7 +355,7 @@ export default function AdminPage() {
             );
 
             alert(
-                `âœ… ${updatedResource.resourceCode} is now ${updatedResource.status}`
+                `SUCCESS ${updatedResource.resourceCode} is now ${updatedResource.status}`
             );
 
         } catch (error) {
@@ -366,7 +366,7 @@ export default function AdminPage() {
             );
 
             alert(
-                "âŒ Failed to update resource status."
+                "ERROR Failed to update resource status."
             );
 
         } finally {
@@ -424,7 +424,7 @@ export default function AdminPage() {
             );
 
             alert(
-                `ðŸ—‘ï¸ ${resource.resourceCode} deleted successfully.`
+                ` ${resource.resourceCode} deleted successfully.`
             );
 
         } catch (error) {
@@ -435,7 +435,7 @@ export default function AdminPage() {
             );
 
             alert(
-                "âŒ Failed to delete resource."
+                "ERROR Failed to delete resource."
             );
 
         } finally {
@@ -925,8 +925,8 @@ export default function AdminPage() {
 
                 alert(
                     action === "approve"
-                        ? "âœ… Response plan approved!"
-                        : "âŒ Response plan rejected!"
+                        ? "SUCCESS Response plan approved!"
+                        : "ERROR Response plan rejected!"
                 );
 
             } catch (error) {
@@ -1013,7 +1013,7 @@ export default function AdminPage() {
 
 
                 alert(
-                    `ðŸš‘ ${resource.resourceCode} dispatched successfully!`
+                    `RES ${resource.resourceCode} dispatched successfully!`
                 );
 
             } catch (error) {
@@ -1024,7 +1024,7 @@ export default function AdminPage() {
                 );
 
                 alert(
-                    "âŒ Dispatch failed. Check the backend."
+                    "ERROR Dispatch failed. Check the backend."
                 );
 
             } finally {
@@ -1123,7 +1123,7 @@ export default function AdminPage() {
 
                 <div className="logo">
 
-                    ðŸš¨
+                    🚨
 
                     <span>
                         Emergency
@@ -1140,31 +1140,31 @@ export default function AdminPage() {
                         href="#dashboard"
                         className="active"
                     >
-                        ðŸ“Š Dashboard
+                        ▣ Dashboard
                     </a>
 
                     <a
                         href="#incidents"
                     >
-                        ðŸš¨ Incidents
+                        🚨 Incidents
                     </a>
 
                     <a
                         href="#resources"
                     >
-                        ðŸš‘ Resources
+                        🚑 Resources
                     </a>
 
                     <a
                         href="#resources"
                     >
-                        ðŸ¥ Hospitals
+                        🏥 Hospitals
                     </a>
 
                     <a
                         href="#ai-response-plans"
                     >
-                        ðŸ¤– AI Response Plans
+                        🤖 AI Response Plans
                     </a>
 
                 </nav>
@@ -1240,7 +1240,7 @@ export default function AdminPage() {
                     <div className="stat-card">
 
                         <span className="stat-icon red">
-                            ðŸš¨
+                            ALERT
                         </span>
 
                         <div>
@@ -1261,7 +1261,7 @@ export default function AdminPage() {
                     <div className="stat-card">
 
                         <span className="stat-icon orange">
-                            âš ï¸
+                            !
                         </span>
 
                         <div>
@@ -1292,7 +1292,7 @@ export default function AdminPage() {
                     <div className="stat-card">
 
                         <span className="stat-icon blue">
-                            ðŸ‘¥
+                            P
                         </span>
 
                         <div>
@@ -1325,7 +1325,7 @@ export default function AdminPage() {
                     <div className="stat-card">
 
                         <span className="stat-icon green">
-                            ðŸŸ¢
+                            OK
                         </span>
 
                         <div>
@@ -1384,7 +1384,7 @@ export default function AdminPage() {
                                 className="refresh-button"
                                 onClick={fetchResources}
                             >
-                                â†» Refresh
+                                Refresh
                             </button>
 
                             <button
@@ -1579,7 +1579,7 @@ export default function AdminPage() {
                                             margin: 0
                                         }}
                                     >
-                                        âž• Add Emergency Resource
+                                        + Add Emergency Resource
                                     </h3>
 
                                     <p
@@ -1614,7 +1614,7 @@ export default function AdminPage() {
                                             "pointer"
                                     }}
                                 >
-                                    âœ•
+                                    X
                                 </button>
 
                             </div>
@@ -1669,15 +1669,15 @@ export default function AdminPage() {
                                     >
 
                                         <option value="AMBULANCE">
-                                            ðŸš‘ Ambulance
+                                            RES Ambulance
                                         </option>
 
                                         <option value="POLICE_UNIT">
-                                            ðŸ‘® Police Unit
+                                            POL Police Unit
                                         </option>
 
                                         <option value="FIRE_TRUCK">
-                                            ðŸš’ Fire Brigade
+                                            FIRE Fire Brigade
                                         </option>
 
                                     </select>
@@ -1933,7 +1933,7 @@ export default function AdminPage() {
 
                                 {resourceLoading
                                     ? "Adding..."
-                                    : "âž• Add Resource"}
+                                    : "+ Add Resource"}
 
                             </button>
 
@@ -1982,11 +1982,11 @@ export default function AdminPage() {
                                                     {
                                                         resource.type ===
                                                         "AMBULANCE"
-                                                            ? "ðŸš‘"
+                                                            ? "RES"
                                                             : resource.type ===
                                                             "POLICE_UNIT"
-                                                                ? "ðŸ‘®"
-                                                                : "ðŸš’"
+                                                                ? "POL"
+                                                                : "FIRE"
                                                     }
                                                 </div>
 
@@ -2071,7 +2071,7 @@ export default function AdminPage() {
                                                 className="resource-location"
                                             >
 
-                                                ðŸ“{" "}
+                                                LOC{" "}
 
                                                 {
                                                     resource.latitude.toFixed(
@@ -2145,8 +2145,8 @@ export default function AdminPage() {
                                                     ? "Updating..."
                                                     : resource.status ===
                                                     "AVAILABLE"
-                                                        ? "ðŸš‘ Dispatch"
-                                                        : "ðŸŸ¢ Make Available"}
+                                                        ? "RES Dispatch"
+                                                        : "OK Make Available"}
 
                                             </button>
 
@@ -2178,7 +2178,7 @@ export default function AdminPage() {
                                                         "pointer"
                                                 }}
                                             >
-                                                ðŸ—‘ï¸
+
                                             </button>
 
                                         </div>
@@ -2222,7 +2222,7 @@ export default function AdminPage() {
                                 fetchIncidents
                             }
                         >
-                            â†» Refresh
+                            Refresh
                         </button>
 
                     </div>
@@ -2278,11 +2278,11 @@ export default function AdminPage() {
                                                     {
                                                         incident.type ===
                                                         "FIRE"
-                                                            ? "ðŸ”¥"
+                                                            ? "FIRE"
                                                             : incident.type ===
                                                             "ACCIDENT"
-                                                                ? "ðŸš—"
-                                                                : "ðŸš¨"
+                                                                ? "ACC"
+                                                                : "ALERT"
                                                     }
 
                                                     {" "}
@@ -2329,7 +2329,7 @@ export default function AdminPage() {
                                             <div>
 
                                                 <span>
-                                                    ðŸ‘¥
+                                                    P
                                                 </span>
 
                                                 <div>
@@ -2352,7 +2352,7 @@ export default function AdminPage() {
                                             <div>
 
                                                 <span>
-                                                    ðŸ“
+                                                    LOC
                                                 </span>
 
                                                 <div>
@@ -2387,7 +2387,7 @@ export default function AdminPage() {
                                             <div>
 
                                                 <span>
-                                                    â—
+                                                    STATUS
                                                 </span>
 
                                                 <div>
@@ -2426,8 +2426,8 @@ export default function AdminPage() {
 
                                             {analyzingId ===
                                             incident.id
-                                                ? "ðŸ¤– Analyzing..."
-                                                : "ðŸ¤– Analyze with AI"}
+                                                ? "AI Analyzing..."
+                                                : "AI Analyze with AI"}
 
                                         </button>
 
@@ -2450,7 +2450,7 @@ export default function AdminPage() {
                                                 >
 
                                                     <h4>
-                                                        ðŸ¤– AI Response Plan
+                                                        🤖 AI Response Plan
                                                     </h4>
 
                                                     <span
@@ -2473,7 +2473,7 @@ export default function AdminPage() {
                                                 >
 
                                                     <h5>
-                                                        ðŸš¨ Triage
+                                                        ALERT Triage
                                                     </h5>
 
 
@@ -2560,7 +2560,7 @@ export default function AdminPage() {
                                                 >
 
                                                     <h5>
-                                                        ðŸš‘ Resource
+                                                        🚑 Resource
                                                     </h5>
 
                                                     <strong>
@@ -2595,7 +2595,7 @@ export default function AdminPage() {
                                                 >
 
                                                     <h5>
-                                                        ðŸ¥ Hospital
+                                                        🏥 Hospital
                                                     </h5>
 
                                                     <strong>
@@ -2630,7 +2630,7 @@ export default function AdminPage() {
                                                 >
 
                                                     <h5>
-                                                        âš ï¸ Conflicts
+                                                        ! Conflicts
                                                     </h5>
 
                                                     {
@@ -2643,7 +2643,7 @@ export default function AdminPage() {
                                                             <p
                                                                 className="no-conflicts"
                                                             >
-                                                                âœ… No conflicts detected
+                                                                SUCCESS No conflicts detected
                                                             </p>
 
                                                         ) : (
@@ -2690,7 +2690,7 @@ export default function AdminPage() {
                                                 >
 
                                                     <h5>
-                                                        ðŸ“‹ Response Plan Decision
+                                                        PLAN Response Plan Decision
                                                     </h5>
 
 
@@ -2746,7 +2746,7 @@ export default function AdminPage() {
                                                                         actionId ===
                                                                         incident.id
                                                                             ? "Processing..."
-                                                                            : "âœ… Approve Plan"
+                                                                            : "SUCCESS Approve Plan"
                                                                     }
 
                                                                 </button>
@@ -2786,7 +2786,7 @@ export default function AdminPage() {
                                                                         actionId ===
                                                                         incident.id
                                                                             ? "Processing..."
-                                                                            : "âŒ Reject Plan"
+                                                                            : "ERROR Reject Plan"
                                                                     }
 
                                                                 </button>
@@ -2831,7 +2831,7 @@ export default function AdminPage() {
                                                                                     "15px"
                                                                             }}
                                                                         >
-                                                                            âœ… Response plan approved and ready for dispatch.
+                                                                            SUCCESS Response plan approved and ready for dispatch.
                                                                         </div>
 
 
@@ -2870,8 +2870,8 @@ export default function AdminPage() {
                                                                             {
                                                                                 dispatchingId ===
                                                                                 incident.id
-                                                                                    ? "ðŸš‘ Dispatching..."
-                                                                                    : "ðŸš‘ Dispatch Resource"
+                                                                                    ? "RES Dispatching..."
+                                                                                    : "RES Dispatch Resource"
                                                                             }
 
                                                                         </button>
@@ -2905,7 +2905,7 @@ export default function AdminPage() {
                                                                                     "10px"
                                                                             }}
                                                                         >
-                                                                            ðŸš‘ Resource Dispatched
+                                                                            🚑 Resource Dispatched
                                                                         </div>
 
 
@@ -2993,7 +2993,7 @@ export default function AdminPage() {
                                                                 }}
                                                             >
 
-                                                                âŒ Response plan rejected.
+                                                                ERROR Response plan rejected.
 
                                                             </div>
                                                         )}

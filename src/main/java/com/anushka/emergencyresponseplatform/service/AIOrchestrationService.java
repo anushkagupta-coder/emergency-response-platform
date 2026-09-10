@@ -36,6 +36,10 @@ public class AIOrchestrationService {
     private final String aiServiceUrl;
 
 
+    // ============================================================
+    // CONSTRUCTOR
+    // ============================================================
+
     public AIOrchestrationService(
             IncidentRepository incidentRepository,
             ResponsePlanRepository responsePlanRepository,
@@ -66,6 +70,10 @@ public class AIOrchestrationService {
         );
     }
 
+
+    // ============================================================
+    // ANALYZE INCIDENT
+    // ============================================================
 
     public Map<String, Object> analyzeIncident(Long incidentId) {
 
@@ -191,13 +199,16 @@ public class AIOrchestrationService {
                                         String errorBody;
 
                                         try {
+
                                             errorBody =
                                                     new String(
                                                             response
                                                                     .getBody()
                                                                     .readAllBytes()
                                                     );
+
                                         } catch (Exception e) {
+
                                             errorBody =
                                                     "Unable to read AI service error body";
                                         }
@@ -219,6 +230,33 @@ public class AIOrchestrationService {
                                             Map<String, Object>>() {
                                     }
                             );
+
+
+            // =====================================================
+            // DEBUG: PRINT ACTUAL AI RESPONSE
+            // =====================================================
+
+            System.out.println(
+                    "================================================="
+            );
+
+            System.out.println(
+                    "AI RESPONSE RECEIVED:"
+            );
+
+            System.out.println(
+                    aiResponse
+            );
+
+            System.out.println(
+                    "================================================="
+            );
+
+
+            // =====================================================
+            // DEBUG: PRINT RESOURCE SECTION
+            // =====================================================
+
 
 
         } catch (RestClientException e) {
@@ -438,11 +476,30 @@ public class AIOrchestrationService {
              * -----------------------------------------------------
              */
 
-            responsePlan.setSelectedResource(
+            String selectedResource =
                     getString(
                             resource,
                             "selected_resource"
-                    )
+                    );
+
+            System.out.println(
+                    "================================================="
+            );
+
+            System.out.println(
+                    "SELECTED RESOURCE FROM AI:"
+            );
+
+            System.out.println(
+                    selectedResource
+            );
+
+            System.out.println(
+                    "================================================="
+            );
+
+            responsePlan.setSelectedResource(
+                    selectedResource
             );
 
 

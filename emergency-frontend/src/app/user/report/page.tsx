@@ -1,4 +1,5 @@
-﻿"use client";
+﻿
+"use client";
 
 import API_URL from "@/lib/api";
 
@@ -142,7 +143,7 @@ export default function ReportIncidentPage() {
 
 
             setMessage(
-                "ðŸš¨ Emergency reported successfully!"
+                " Emergency reported successfully!"
             );
 
 
@@ -202,14 +203,14 @@ export default function ReportIncidentPage() {
                         fontSize: "15px"
                     }}
                 >
-                    â† Back to Dashboard
+                    ← Back to Dashboard
                 </button>
 
 
                 {/* HEADER */}
 
                 <h1>
-                    ðŸš¨ Report an Emergency
+                     🚨 Report an Emergency
                 </h1>
 
                 <p
@@ -250,19 +251,19 @@ export default function ReportIncidentPage() {
                     >
 
                         <option value="ACCIDENT">
-                            ðŸš‘ Accident
+                             🚗 Accident
                         </option>
 
                         <option value="FIRE">
-                            ðŸ”¥ Fire
+                             🔥 Fire
                         </option>
 
                         <option value="MEDICAL_EMERGENCY">
-                            ðŸ¥ Medical Emergency
+                             🏥 Medical Emergency
                         </option>
 
                         <option value="OTHER">
-                            âš ï¸ Other
+                            ⚠️ Other
                         </option>
 
                     </select>
@@ -384,7 +385,7 @@ export default function ReportIncidentPage() {
                             cursor: "pointer"
                         }}
                     >
-                        ðŸ“ Use My Current Location
+                         📍 Use My Current Location
                     </button>
 
 
@@ -443,7 +444,7 @@ export default function ReportIncidentPage() {
                                 marginBottom: "20px"
                             }}
                         >
-                            âŒ {error}
+                            ERROR: {error}
                         </div>
 
                     )}
@@ -475,7 +476,7 @@ export default function ReportIncidentPage() {
 
                         {loading
                             ? "Reporting..."
-                            : "ðŸš¨ Report Emergency"}
+                            : " Report Emergency"}
 
                     </button>
 
