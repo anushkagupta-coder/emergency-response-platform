@@ -3,6 +3,7 @@ package com.anushka.emergencyresponseplatform.controller;
 import com.anushka.emergencyresponseplatform.model.Incident;
 import com.anushka.emergencyresponseplatform.service.IncidentService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -52,9 +53,10 @@ public class IncidentController {
 
     // ============================================================
     // GET ALL INCIDENTS
-    // ADMIN
+    // ADMIN ONLY
     // ============================================================
 
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
     public ResponseEntity<List<Incident>> getAllIncidents() {
 

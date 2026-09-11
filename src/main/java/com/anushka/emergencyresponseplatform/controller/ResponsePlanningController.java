@@ -36,6 +36,20 @@ public class ResponsePlanningController {
     }
 
     // =====================================================
+    // GET ALL RESPONSE PLANS
+    // ADMIN ONLY
+    // =====================================================
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/all")
+    public ResponseEntity<List<ResponsePlan>> getAllPlans() {
+
+        return ResponseEntity.ok(
+                responsePlanningService.getAllPlans()
+        );
+    }
+
+    // =====================================================
     // VIEW RESPONSE PLAN
     // USER + ADMIN
     // =====================================================
@@ -81,4 +95,20 @@ public class ResponsePlanningController {
                         .rejectPlan(incidentId)
         );
     }
-}
+
+    // =====================================================
+    // COMPLETE RESPONSE
+    // ADMIN ONLY
+    // =====================================================
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/incident/{incidentId}/complete")
+    public ResponseEntity<ResponsePlan> completePlan(
+            @PathVariable Long incidentId) {
+
+        return ResponseEntity.ok(
+                responsePlanningService
+                        .completeResponse(incidentId)
+        );
+    }
+}

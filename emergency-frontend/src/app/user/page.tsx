@@ -1,4 +1,4 @@
-﻿
+
 "use client";
 
 import API_URL from "@/lib/api";
@@ -145,6 +145,7 @@ export default function UserDashboard() {
     incidentList: Incident[]
   ) => {
 
+    const token = localStorage.getItem("token");
     const restoredPlans: Record<number, ResponsePlan> = {};
 
     for (const incident of incidentList) {
@@ -152,7 +153,10 @@ export default function UserDashboard() {
       try {
 
         const response = await fetch(
-          `${API_URL}/api/response-plans/incident/${incident.id}`
+          `${API_URL}/api/response-plans/incident/${incident.id}`,
+          {
+            headers: token ? { Authorization: `Bearer ${token}` } : {}
+          }
         );
 
         // An incident may not have a response plan yet.
@@ -278,7 +282,7 @@ export default function UserDashboard() {
 
     const interval = setInterval(() => {
       loadDashboardData(token, false);
-    }, 10000);
+    }, 8000); // 8s polling for live status updates
 
     return () => {
       clearInterval(interval);
@@ -363,13 +367,26 @@ export default function UserDashboard() {
 
     switch (status) {
 
+      case "PENDING":
+        return "#94a3b8";
+
       case "ACTIVE":
         return "#22c55e";
 
-      case "RESOLVED":
-        return "#60a5fa";
+      case "ANALYZING":
+        return "#a78bfa"; // purple — AI in progress
 
-      case "CLOSED":
+      case "DISPATCHED":
+        return "#f97316"; // orange — resource en route
+
+      case "IN_PROGRESS":
+        return "#fb923c"; // amber-orange — on-scene
+
+      case "RESOLVED":
+      case "COMPLETED":
+        return "#60a5fa"; // blue — done
+
+      case "CANCELLED":
         return "#94a3b8";
 
       default:
@@ -398,20 +415,26 @@ export default function UserDashboard() {
   // RESPONSE STATUS HELPERS
   // ============================================================
 
+  const isCompletedIncident = (
+    incident: Incident,
+    plan?: ResponsePlan
+  ) =>
+    incident.status === "COMPLETED" ||
+    incident.status === "RESOLVED" ||
+    incident.status === "CLOSED" ||
+    plan?.status === "COMPLETED";
+
   const getResponseStatus = (
     incident: Incident,
     plan?: ResponsePlan
   ) => {
 
-    if (
-      incident.status === "RESOLVED" ||
-      incident.status === "CLOSED"
-    ) {
+    if (isCompletedIncident(incident, plan)) {
       return {
-        title: "Incident Resolved",
+        title: "Response Completed",
         message:
-          "Your emergency response has been completed.",
-        icon: "OK",
+          "Your emergency response has been completed and verified by dispatch.",
+        icon: "✅",
         color: "#22c55e"
       };
     }
@@ -422,7 +445,7 @@ export default function UserDashboard() {
         message: plan?.selectedResource
           ? `${plan.selectedResource} has been dispatched to your location.`
           : "An emergency response resource has been dispatched to your location.",
-        icon: "",
+        icon: "🚑",
         color: "#60a5fa"
       };
     }
@@ -431,8 +454,8 @@ export default function UserDashboard() {
       return {
         title: "Response In Progress",
         message:
-          "Emergency responders are currently handling your incident.",
-        icon: "",
+          "Emergency responders are currently on-scene handling your incident.",
+        icon: "⚡",
         color: "#f59e0b"
       };
     }
@@ -441,9 +464,9 @@ export default function UserDashboard() {
       return {
         title: "Response Plan Approved",
         message: plan.selectedResource
-          ? `${plan.selectedResource} has been selected and is ready for dispatch.`
+          ? `${plan.selectedResource} has been approved and is queued for dispatch.`
           : "Your emergency response plan has been approved.",
-        icon: "OK",
+        icon: "📋",
         color: "#22c55e"
       };
     }
@@ -453,8 +476,21 @@ export default function UserDashboard() {
         title: "Response Plan Rejected",
         message:
           "The response plan was rejected and requires further review.",
-        icon: "ERROR",
+        icon: "⚠️",
         color: "#ef4444"
+      };
+    }
+
+    if (
+      incident.status === "ANALYZING" ||
+      plan?.status === "ANALYZING"
+    ) {
+      return {
+        title: "AI Analysis In Progress",
+        message:
+          "AI agents are evaluating severity, nearest emergency resources, and hospital availability.",
+        icon: "🧠",
+        color: "#a78bfa"
       };
     }
 
@@ -462,8 +498,8 @@ export default function UserDashboard() {
       return {
         title: "AI Analysis Completed",
         message:
-          "Your emergency has been analyzed and is waiting for response-team approval.",
-        icon: "AI",
+          "Your emergency has been analyzed and is waiting for response-team authorization.",
+        icon: "🤖",
         color: "#a78bfa"
       };
     }
@@ -471,33 +507,44 @@ export default function UserDashboard() {
     return {
       title: "Report Received",
       message:
-        "Your emergency report has been received. The response team is reviewing it.",
-      icon: "WAIT",
+        "Your emergency report has been received into the queue. The response team is reviewing it.",
+      icon: "⏳",
       color: "#f59e0b"
     };
   };
 
 
-  const isPlanApproved = (plan?: ResponsePlan) =>
-    plan?.status === "APPROVED";
+  const isPlanApproved = (
+    incident: Incident,
+    plan?: ResponsePlan
+  ) =>
+    isCompletedIncident(incident, plan) ||
+    plan?.status === "APPROVED" ||
+    plan?.status === "DISPATCHED";
 
 
-  const isDispatched = (incident: Incident) =>
+  const isDispatched = (
+    incident: Incident,
+    plan?: ResponsePlan
+  ) =>
+    isCompletedIncident(incident, plan) ||
     incident.status === "DISPATCHED" ||
-    incident.status === "IN_PROGRESS" ||
-    incident.status === "RESOLVED" ||
-    incident.status === "CLOSED";
+    incident.status === "IN_PROGRESS";
 
 
-  const isInProgress = (incident: Incident) =>
-    incident.status === "IN_PROGRESS" ||
-    incident.status === "RESOLVED" ||
-    incident.status === "CLOSED";
+  const isInProgress = (
+    incident: Incident,
+    plan?: ResponsePlan
+  ) =>
+    isCompletedIncident(incident, plan) ||
+    incident.status === "IN_PROGRESS";
 
 
-  const isResolved = (incident: Incident) =>
-    incident.status === "RESOLVED" ||
-    incident.status === "CLOSED";
+  const isResolved = (
+    incident: Incident,
+    plan?: ResponsePlan
+  ) =>
+    isCompletedIncident(incident, plan);
 
 
   // ============================================================
@@ -1393,10 +1440,15 @@ export default function UserDashboard() {
                                     </small>
 
                                     <strong>
-                                      {
-                                        plan.selectedHospital ||
-                                        "Not selected"
-                                      }
+                                      {plan.selectedHospital ? (
+                                        plan.selectedHospital
+                                      ) : (
+                                        <span style={{ color: "#f59e0b", fontSize: "12px", fontWeight: "500" }}>
+                                          {incident.type === "INFRASTRUCTURE_FAILURE"
+                                            ? "Not required for this emergency type"
+                                            : "No hospital available in database / range"}
+                                        </span>
+                                      )}
                                     </strong>
 
                                   </div>
@@ -1482,7 +1534,7 @@ export default function UserDashboard() {
 
                               <TimelineStep
                                 title="AI Analysis Completed"
-                                done={Boolean(plan)}
+                                done={isCompletedIncident(incident, plan) || Boolean(plan)}
                               />
 
                               <TimelineStep
@@ -1491,34 +1543,50 @@ export default function UserDashboard() {
                                     ? `Resource Selected - ${plan.selectedResource}`
                                     : "Resource Selection"
                                 }
-                                done={Boolean(
-                                  plan &&
-                                  plan.selectedResource &&
-                                  isPlanApproved(
-                                    plan
+                                done={
+                                  isCompletedIncident(incident, plan) ||
+                                  Boolean(
+                                    plan &&
+                                    plan.selectedResource &&
+                                    isPlanApproved(
+                                      incident,
+                                      plan
+                                    )
                                   )
-                                )}
+                                }
                               />
 
                               <TimelineStep
                                 title="Emergency Resource Dispatched"
                                 done={isDispatched(
-                                  incident
+                                  incident,
+                                  plan
                                 )}
                               />
 
                               <TimelineStep
                                 title="Response In Progress"
                                 done={isInProgress(
-                                  incident
+                                  incident,
+                                  plan
                                 )}
                               />
 
                               <TimelineStep
-                                title="Incident Resolved"
+                                title={
+                                  isCompletedIncident(incident, plan)
+                                    ? "Response Completed"
+                                    : "Incident Resolved"
+                                }
                                 done={isResolved(
-                                  incident
+                                  incident,
+                                  plan
                                 )}
+                                timestamp={
+                                  isCompletedIncident(incident, plan)
+                                    ? formatDate(plan?.updatedAt || incident.createdAt)
+                                    : undefined
+                                }
                                 last
                               />
 
@@ -1545,35 +1613,39 @@ export default function UserDashboard() {
 }
 
 function TimelineStep({
-             title,
-             done,
-             last = false
-           }: {
+  title,
+  done,
+  timestamp,
+  last = false
+}: {
   title: string;
   done: boolean;
+  timestamp?: string;
   last?: boolean;
 }) {
   return (
     <div
       style={{
         display: "flex",
-        gap: "12px",
-        minHeight: last ? "30px" : "48px"
+        alignItems: "flex-start",
+        gap: "14px",
+        minHeight: last ? "36px" : "54px"
       }}
     >
-
+      {/* Indicator Circle & Line */}
       <div
         style={{
           display: "flex",
           flexDirection: "column",
-          alignItems: "center"
+          alignItems: "center",
+          width: "24px",
+          flexShrink: 0
         }}
       >
-
         <div
           style={{
-            width: "25px",
-            height: "25px",
+            width: "22px",
+            height: "22px",
             borderRadius: "50%",
             display: "flex",
             alignItems: "center",
@@ -1584,54 +1656,106 @@ function TimelineStep({
                 : "#1e293b",
             border:
               done
-                ? "none"
+                ? "1px solid #22c55e"
                 : "1px solid #334155",
             color:
               done
                 ? "white"
                 : "#64748b",
-            fontSize: "12px",
-            fontWeight: "700"
+            fontSize: "11px",
+            fontWeight: "700",
+            flexShrink: 0
           }}
         >
-          {done ? "OK" : "PENDING"}
+          {done ? "✓" : "○"}
         </div>
-
 
         {!last && (
           <div
             style={{
               width: "2px",
               flex: 1,
+              minHeight: "24px",
               background:
                 done
                   ? "#166534"
-                  : "#1e293b",
-              marginTop: "3px"
+                  : "#263247",
+              marginTop: "4px"
             }}
           />
         )}
-
       </div>
 
-
+      {/* Badge + Label + Timestamp */}
       <div
         style={{
-          paddingTop: "3px",
-          color:
-            done
-              ? "#e2e8f0"
-              : "#64748b",
-          fontSize: "13px",
-          fontWeight:
-            done
-              ? "600"
-              : "400"
+          display: "flex",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "10px",
+          paddingTop: "1px"
         }}
       >
-        {title}
-      </div>
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "2px 8px",
+            borderRadius: "6px",
+            fontSize: "10px",
+            fontWeight: "700",
+            letterSpacing: "0.5px",
+            background:
+              done
+                ? "rgba(22, 163, 74, 0.18)"
+                : "rgba(100, 116, 139, 0.15)",
+            border:
+              done
+                ? "1px solid rgba(34, 197, 94, 0.45)"
+                : "1px solid rgba(100, 116, 139, 0.3)",
+            color:
+              done
+                ? "#4ade80"
+                : "#94a3b8",
+            flexShrink: 0
+          }}
+        >
+          {done ? "OK" : "PENDING"}
+        </span>
 
+        <span
+          style={{
+            color:
+              done
+                ? "#f1f5f9"
+                : "#64748b",
+            fontSize: "13.5px",
+            fontWeight:
+              done
+                ? "600"
+                : "400"
+          }}
+        >
+          {title}
+        </span>
+
+        {timestamp && (
+          <span
+            style={{
+              color: "#38bdf8",
+              fontSize: "11.5px",
+              fontWeight: "500",
+              background: "rgba(56, 189, 248, 0.1)",
+              padding: "1px 7px",
+              borderRadius: "4px",
+              border: "1px solid rgba(56, 189, 248, 0.25)"
+            }}
+          >
+            Response Completed: {timestamp}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

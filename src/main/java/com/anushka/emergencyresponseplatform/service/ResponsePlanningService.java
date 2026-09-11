@@ -5,6 +5,8 @@ import com.anushka.emergencyresponseplatform.repository.EmergencyResourceReposit
 import com.anushka.emergencyresponseplatform.repository.HospitalRepository;
 import com.anushka.emergencyresponseplatform.repository.IncidentRepository;
 import com.anushka.emergencyresponseplatform.repository.ResponsePlanRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +17,9 @@ import java.util.List;
 
 @Service
 public class ResponsePlanningService {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(ResponsePlanningService.class);
 
     private final IncidentRepository incidentRepository;
     private final HospitalRepository hospitalRepository;
@@ -450,6 +455,15 @@ public class ResponsePlanningService {
     }
 
     // =====================================================
+    // GET ALL RESPONSE PLANS
+    // ADMIN DASHBOARD
+    // =====================================================
+
+    public List<ResponsePlan> getAllPlans() {
+        return responsePlanRepository.findAll();
+    }
+
+    // =====================================================
     // GET RESPONSE PLAN
     // =====================================================
 
@@ -665,4 +679,55 @@ public class ResponsePlanningService {
                 plan
         );
     }
-}
+
+
+    // =====================================================
+    // COMPLETE RESPONSE
+    // Marks plan as COMPLETED, incident as COMPLETED,
+    // and returns resource to AVAILABLE.
+    // =====================================================
+
+    @Transactional
+    public ResponsePlan completeResponse(Long incidentId) {
+
+        log.info("[COMPLETE] Completing response for incident: {}", incidentId);
+
+        ResponsePlan plan = getPlanByIncidentId(incidentId);
+
+        if (plan.getStatus() != ResponsePlanStatus.DISPATCHED) {
+            throw new RuntimeException(
+                    "Only DISPATCHED plans can be marked as completed. " +
+                    "Current status: " + plan.getStatus()
+            );
+        }
+
+        // Mark incident as completed
+        Incident incident = plan.getIncident();
+        incident.setStatus(IncidentStatus.COMPLETED);
+        incidentRepository.save(incident);
+
+        // Return resource to AVAILABLE
+        String selectedResourceCode = plan.getSelectedResource();
+        if (selectedResourceCode != null && !selectedResourceCode.isBlank()) {
+            resourceRepository.findAll().stream()
+                    .filter(r -> selectedResourceCode.equals(r.getResourceCode()))
+                    .findFirst()
+                    .ifPresent(resource -> {
+                        resource.setStatus(ResourceStatus.AVAILABLE);
+                        resourceRepository.save(resource);
+                        log.info("[COMPLETE] Resource {} returned to AVAILABLE",
+                                resource.getResourceCode());
+                    });
+        }
+
+        // Mark plan as completed
+        plan.setStatus(ResponsePlanStatus.COMPLETED);
+        plan.setUpdatedAt(LocalDateTime.now());
+
+        ResponsePlan saved = responsePlanRepository.save(plan);
+
+        log.info("[COMPLETE] Response completed for incident: {}", incidentId);
+
+        return saved;
+    }
+}

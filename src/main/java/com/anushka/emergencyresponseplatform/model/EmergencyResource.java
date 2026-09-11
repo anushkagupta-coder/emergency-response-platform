@@ -19,6 +19,9 @@ public class EmergencyResource {
     @Enumerated(EnumType.STRING)
     private ResourceStatus status;
 
+    @Version
+    private Long version;
+
     private double latitude;
 
     private double longitude;

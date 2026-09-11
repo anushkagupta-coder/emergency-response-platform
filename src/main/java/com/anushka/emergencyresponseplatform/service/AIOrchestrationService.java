@@ -3,11 +3,14 @@ package com.anushka.emergencyresponseplatform.service;
 import com.anushka.emergencyresponseplatform.model.EmergencyResource;
 import com.anushka.emergencyresponseplatform.model.Hospital;
 import com.anushka.emergencyresponseplatform.model.Incident;
+import com.anushka.emergencyresponseplatform.model.IncidentStatus;
 import com.anushka.emergencyresponseplatform.model.ResponsePlan;
 import com.anushka.emergencyresponseplatform.model.ResponsePlanStatus;
 import com.anushka.emergencyresponseplatform.repository.IncidentRepository;
 import com.anushka.emergencyresponseplatform.repository.ResponsePlanRepository;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatusCode;
@@ -22,6 +25,9 @@ import java.util.Map;
 
 @Service
 public class AIOrchestrationService {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(AIOrchestrationService.class);
 
     private final RestClient restClient;
 
@@ -92,12 +98,26 @@ public class AIOrchestrationService {
                         )
                 );
 
+        // Mark incident as ANALYZING so the user dashboard shows progress
+        incident.setStatus(IncidentStatus.ANALYZING);
+        incidentRepository.save(incident);
 
-        /*
-         * ---------------------------------------------------------
-         * 2. LOAD AVAILABLE RESOURCES
-         * ---------------------------------------------------------
-         */
+        log.info("[AI] Starting analysis for incident: {}", incidentId);
+
+        try {
+            return doAnalyze(incident, incidentId);
+        } catch (Exception e) {
+            // Revert status on failure so the admin can retry
+            incident.setStatus(IncidentStatus.ACTIVE);
+            incidentRepository.save(incident);
+            log.error("[AI] Analysis failed for incident: {}. Status reverted to ACTIVE. Error: {}",
+                    incidentId, e.getMessage());
+            throw e;
+        }
+    }
+
+
+    private Map<String, Object> doAnalyze(Incident incident, Long incidentId) {
 
         List<EmergencyResource> resources =
                 emergencyResourceService

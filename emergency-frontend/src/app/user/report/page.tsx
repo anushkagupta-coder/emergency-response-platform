@@ -1,4 +1,4 @@
-﻿
+
 "use client";
 
 import API_URL from "@/lib/api";
@@ -260,6 +260,14 @@ export default function ReportIncidentPage() {
 
                         <option value="MEDICAL_EMERGENCY">
                              🏥 Medical Emergency
+                        </option>
+
+                        <option value="FLOOD">
+                             🌊 Flood
+                        </option>
+
+                        <option value="INFRASTRUCTURE_FAILURE">
+                             🏗️ Infrastructure Failure
                         </option>
 
                         <option value="OTHER">

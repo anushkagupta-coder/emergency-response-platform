@@ -39,25 +39,35 @@ public class DispatchService {
                         )
                 );
 
+        // Determine the primary resource type for this emergency
+        ResourceType primaryType = getPrimaryResourceType(incident.getType());
+
+        // Try primary type first
         List<EmergencyResource> resources =
                 resourceRepository.findByTypeAndStatus(
-                        ResourceType.AMBULANCE,
+                        primaryType,
                         ResourceStatus.AVAILABLE
                 );
 
+        // If no primary type available, fall back to any available resource
         if (resources.isEmpty()) {
+            resources = resourceRepository.findByStatus(ResourceStatus.AVAILABLE);
+        }
 
+        if (resources.isEmpty()) {
             throw new RuntimeException(
-                    "No ambulances currently available"
+                    "No emergency resources currently available " +
+                    "(tried primary type: " + primaryType + ")"
             );
         }
 
-        return resources.stream()
+        final List<EmergencyResource> finalResources = resources;
+        final Incident finalIncident = incident;
+
+        // Select the nearest appropriate resource using Haversine distance
+        return finalResources.stream()
                 .map(resource ->
-                        calculateRecommendation(
-                                incident,
-                                resource
-                        )
+                        calculateRecommendation(finalIncident, resource)
                 )
                 .max(
                         Comparator.comparing(
@@ -66,6 +76,25 @@ public class DispatchService {
                 )
                 .orElseThrow();
     }
+
+    /**
+     * Maps emergency incident type to the primary resource type.
+     * Based on F4 type→resource mapping table.
+     */
+    private ResourceType getPrimaryResourceType(IncidentType incidentType) {
+        if (incidentType == null) {
+            return ResourceType.AMBULANCE;
+        }
+        return switch (incidentType) {
+            case ACCIDENT          -> ResourceType.AMBULANCE;
+            case FIRE              -> ResourceType.FIRE_TRUCK;
+            case MEDICAL_EMERGENCY -> ResourceType.AMBULANCE;
+            case FLOOD             -> ResourceType.AMBULANCE;
+            case INFRASTRUCTURE_FAILURE -> ResourceType.POLICE_UNIT;
+            case OTHER                  -> ResourceType.POLICE_UNIT;
+        };
+    }
+
 
 
     // =========================================================

@@ -6,5 +6,6 @@ public enum IncidentType {
     FIRE,
     FLOOD,
     MEDICAL_EMERGENCY,
-    INFRASTRUCTURE_FAILURE
+    INFRASTRUCTURE_FAILURE,
+    OTHER
 }

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import API_URL from "@/lib/api";
 
@@ -110,6 +110,9 @@ export default function AdminPage() {
 
     const [dispatchedResources, setDispatchedResources] =
         useState<Record<number, DispatchedResource>>({});
+
+    const [completingId, setCompletingId] =
+        useState<number | null>(null);
 
 
     // =====================================================
@@ -235,13 +238,13 @@ export default function AdminPage() {
                             newResource.resourceCode.trim(),
 
                         type:
-                        newResource.type,
+                            newResource.type,
 
                         capacity:
                             Number(newResource.capacity),
 
                         medicalEquipment:
-                        newResource.medicalEquipment,
+                            newResource.medicalEquipment,
 
                         latitude:
                             Number(newResource.latitude),
@@ -496,42 +499,46 @@ export default function AdminPage() {
                 restoredPlans[incident.id] = {
 
                     incident_id:
-                    incident.id,
+                        incident.id,
 
                     status:
-                    plan.status,
+                        plan.status,
 
                     triage: {
 
                         severity:
-                        plan.severity,
+                            plan.severity,
 
                         priority_score:
-                        plan.priorityScore,
+                            plan.priorityScore,
 
                         people_at_risk:
-                        incident.peopleAffected,
+                            incident.peopleAffected,
 
                         reasoning:
-                        plan.reasoning
+                            plan.reasoning
                     },
 
                     resource: {
 
                         selected_resource:
-                        plan.selectedResource,
+                            plan.selectedResource,
 
                         reasoning:
-                        plan.reasoning
+                            plan.reasoning
                     },
 
                     hospital: {
 
                         selected_hospital:
-                        plan.selectedHospital,
+                            plan.selectedHospital,
 
                         reasoning:
-                        plan.reasoning
+                            plan.selectedHospital
+                                ? `Assigned to ${plan.selectedHospital}`
+                                : (incident.type === "INFRASTRUCTURE_FAILURE"
+                                    ? "Not required for infrastructure incident"
+                                    : "No emergency hospital records exist in database or within range of incident coordinates.")
                     },
 
                     conflicts,
@@ -539,7 +546,7 @@ export default function AdminPage() {
                     response_plan: {
 
                         status:
-                        plan.status
+                            plan.status
                     }
                 };
 
@@ -562,31 +569,31 @@ export default function AdminPage() {
 
                         restoredDispatches[
                             incident.id
-                            ] = {
+                        ] = {
 
                             id:
-                            resource.id,
+                                resource.id,
 
                             resourceCode:
-                            resource.resourceCode,
+                                resource.resourceCode,
 
                             type:
-                            resource.type,
+                                resource.type,
 
                             status:
-                            resource.status,
+                                resource.status,
 
                             latitude:
-                            resource.latitude,
+                                resource.latitude,
 
                             longitude:
-                            resource.longitude,
+                                resource.longitude,
 
                             capacity:
-                            resource.capacity,
+                                resource.capacity,
 
                             medicalEquipment:
-                            resource.medicalEquipment
+                                resource.medicalEquipment
                         };
                     }
                 }
@@ -783,6 +790,15 @@ export default function AdminPage() {
 
                 if (!response.ok) {
 
+                    // Handle Render cold start gracefully (502/503)
+                    if (response.status === 502 || response.status === 503) {
+                        alert(
+                            "⏳ AI service is warming up (Render cold start). " +
+                            "Please wait 20-30 seconds and try again."
+                        );
+                        return;
+                    }
+
                     throw new Error(
                         `AI analysis failed: ${response.status}`
                     );
@@ -897,8 +913,8 @@ export default function AdminPage() {
 
                         const current =
                             previous[
-                                incidentId
-                                ];
+                            incidentId
+                            ];
 
                         return {
 
@@ -909,14 +925,14 @@ export default function AdminPage() {
                                 ...current,
 
                                 status:
-                                newStatus,
+                                    newStatus,
 
                                 response_plan: {
 
                                     ...(current?.response_plan || {}),
 
                                     status:
-                                    newStatus,
+                                        newStatus,
                                 },
                             },
                         };
@@ -988,7 +1004,7 @@ export default function AdminPage() {
                     previous => ({
                         ...previous,
                         [incidentId]:
-                        resource,
+                            resource,
                     })
                 );
 
@@ -998,7 +1014,7 @@ export default function AdminPage() {
                         previous.map(
                             incident =>
                                 incident.id ===
-                                incidentId
+                                    incidentId
                                     ? {
                                         ...incident,
                                         status:
@@ -1035,16 +1051,89 @@ export default function AdminPage() {
 
 
     // =====================================================
-    // GET CURRENT PLAN STATUS
+    // COMPLETE RESPONSE
     // =====================================================
+
+    const completeResponse =
+        async (incidentId: number) => {
+
+            if (!window.confirm(
+                "Mark this response as COMPLETED? " +
+                "This will return the resource to AVAILABLE."
+            )) return;
+
+            try {
+
+                setCompletingId(incidentId);
+
+                const response = await authFetch(
+                    `${API_URL}/api/response-plans/incident/${incidentId}/complete`,
+                    { method: "POST" }
+                );
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(errorText || `Complete failed: ${response.status}`);
+                }
+
+                // Update incident status locally
+                setIncidents(previous =>
+                    previous.map(incident =>
+                        incident.id === incidentId
+                            ? { ...incident, status: "COMPLETED" }
+                            : incident
+                    )
+                );
+
+                // Update AI result plan status locally
+                setAiResults(previous => {
+                    const current = previous[incidentId];
+                    return {
+                        ...previous,
+                        [incidentId]: {
+                            ...current,
+                            response_plan: { status: "COMPLETED" }
+                        }
+                    };
+                });
+
+                // Refresh resources (resource returns to AVAILABLE)
+                await fetchResources();
+
+                alert(`✅ Response completed. Resource returned to AVAILABLE.`);
+
+            } catch (error) {
+
+                console.error("Complete response error:", error);
+                alert("❌ Failed to complete response. Check the backend.");
+
+            } finally {
+
+                setCompletingId(null);
+            }
+        };
+
+
+    // =====================================================
+    // LOGOUT
+    // =====================================================
+
+    const handleLogout = () => {
+        localStorage.removeItem("token");
+        localStorage.removeItem("role");
+        localStorage.removeItem("name");
+        localStorage.removeItem("email");
+        router.push("/login");
+    };
+
 
     const getPlanStatus =
         (incidentId: number) => {
 
             const result =
                 aiResults[
-                    incidentId
-                    ];
+                incidentId
+                ];
 
             return (
                 result?.response_plan?.status ||
@@ -1188,8 +1277,28 @@ export default function AdminPage() {
 
                 </div>
 
-            </aside>
+                {/* LOGOUT */}
 
+                <button
+                    onClick={handleLogout}
+                    style={{
+                        margin: "16px",
+                        padding: "12px 16px",
+                        borderRadius: "10px",
+                        border: "1px solid rgba(239,68,68,0.4)",
+                        background: "rgba(239,68,68,0.08)",
+                        color: "#f87171",
+                        cursor: "pointer",
+                        fontWeight: "700",
+                        fontSize: "13px",
+                        width: "calc(100% - 32px)",
+                        textAlign: "left",
+                    }}
+                >
+                    🚪 Sign Out
+                </button>
+
+            </aside>
 
             {/* =================================================
                 MAIN CONTENT
@@ -1647,7 +1756,7 @@ export default function AdminPage() {
                                                 previous => ({
                                                     ...previous,
                                                     type:
-                                                    e.target.value,
+                                                        e.target.value,
                                                     medicalEquipment:
                                                         e.target.value ===
                                                         "AMBULANCE"
@@ -1702,7 +1811,7 @@ export default function AdminPage() {
                                                 previous => ({
                                                     ...previous,
                                                     resourceCode:
-                                                    e.target.value
+                                                        e.target.value
                                                 })
                                             )
                                         }
@@ -1804,7 +1913,7 @@ export default function AdminPage() {
                                                         previous => ({
                                                             ...previous,
                                                             medicalEquipment:
-                                                            e.target.checked
+                                                                e.target.checked
                                                         })
                                                     )
                                                 }
@@ -1981,10 +2090,10 @@ export default function AdminPage() {
                                                 >
                                                     {
                                                         resource.type ===
-                                                        "AMBULANCE"
+                                                            "AMBULANCE"
                                                             ? "RES"
                                                             : resource.type ===
-                                                            "POLICE_UNIT"
+                                                                "POLICE_UNIT"
                                                                 ? "POL"
                                                                 : "FIRE"
                                                     }
@@ -2128,7 +2237,7 @@ export default function AdminPage() {
                                                         "8px",
                                                     background:
                                                         resource.status ===
-                                                        "AVAILABLE"
+                                                            "AVAILABLE"
                                                             ? "#2563eb"
                                                             : "#16a34a",
                                                     color:
@@ -2141,10 +2250,10 @@ export default function AdminPage() {
                                             >
 
                                                 {resourceActionId ===
-                                                resource.id
+                                                    resource.id
                                                     ? "Updating..."
                                                     : resource.status ===
-                                                    "AVAILABLE"
+                                                        "AVAILABLE"
                                                         ? "RES Dispatch"
                                                         : "OK Make Available"}
 
@@ -2277,10 +2386,10 @@ export default function AdminPage() {
 
                                                     {
                                                         incident.type ===
-                                                        "FIRE"
+                                                            "FIRE"
                                                             ? "FIRE"
                                                             : incident.type ===
-                                                            "ACCIDENT"
+                                                                "ACCIDENT"
                                                                 ? "ACC"
                                                                 : "ALERT"
                                                     }
@@ -2425,7 +2534,7 @@ export default function AdminPage() {
                                         >
 
                                             {analyzingId ===
-                                            incident.id
+                                                incident.id
                                                 ? "AI Analyzing..."
                                                 : "AI Analyze with AI"}
 
@@ -2438,570 +2547,626 @@ export default function AdminPage() {
 
                                         {aiResults[
                                             incident.id
-                                            ] && (
-
-                                            <div
-                                                className="ai-result"
-                                            >
-
+                                        ] && (
 
                                                 <div
-                                                    className="ai-result-header"
+                                                    className="ai-result"
                                                 >
-
-                                                    <h4>
-                                                        🤖 AI Response Plan
-                                                    </h4>
-
-                                                    <span
-                                                        className="ai-success"
-                                                    >
-                                                        {
-                                                            getPlanStatus(
-                                                                incident.id
-                                                            )
-                                                        }
-                                                    </span>
-
-                                                </div>
-
-
-                                                {/* TRIAGE */}
-
-                                                <div
-                                                    className="ai-section"
-                                                >
-
-                                                    <h5>
-                                                        ALERT Triage
-                                                    </h5>
 
 
                                                     <div
-                                                        className="ai-grid"
+                                                        className="ai-result-header"
                                                     >
 
-                                                        <div>
+                                                        <h4>
+                                                            🤖 AI Response Plan
+                                                        </h4>
 
-                                                            <small>
-                                                                Severity
-                                                            </small>
-
-                                                            <strong>
-                                                                {
-                                                                    aiResults[
-                                                                        incident.id
-                                                                        ].triage
-                                                                        ?.severity
-                                                                }
-                                                            </strong>
-
-                                                        </div>
-
-
-                                                        <div>
-
-                                                            <small>
-                                                                Priority Score
-                                                            </small>
-
-                                                            <strong>
-
-                                                                {
-                                                                    aiResults[
-                                                                        incident.id
-                                                                        ].triage
-                                                                        ?.priority_score
-                                                                }
-
-                                                                /100
-
-                                                            </strong>
-
-                                                        </div>
-
-
-                                                        <div>
-
-                                                            <small>
-                                                                People at Risk
-                                                            </small>
-
-                                                            <strong>
-                                                                {
-                                                                    aiResults[
-                                                                        incident.id
-                                                                        ].triage
-                                                                        ?.people_at_risk
-                                                                }
-                                                            </strong>
-
-                                                        </div>
+                                                        <span
+                                                            className="ai-success"
+                                                        >
+                                                            {
+                                                                getPlanStatus(
+                                                                    incident.id
+                                                                )
+                                                            }
+                                                        </span>
 
                                                     </div>
 
 
-                                                    <p>
-                                                        {
-                                                            aiResults[
-                                                                incident.id
+                                                    {/* TRIAGE */}
+
+                                                    <div
+                                                        className="ai-section"
+                                                    >
+
+                                                        <h5>
+                                                            ALERT Triage
+                                                        </h5>
+
+
+                                                        <div
+                                                            className="ai-grid"
+                                                        >
+
+                                                            <div>
+
+                                                                <small>
+                                                                    Severity
+                                                                </small>
+
+                                                                <strong>
+                                                                    {
+                                                                        aiResults[
+                                                                            incident.id
+                                                                        ].triage
+                                                                            ?.severity
+                                                                    }
+                                                                </strong>
+
+                                                            </div>
+
+
+                                                            <div>
+
+                                                                <small>
+                                                                    Priority Score
+                                                                </small>
+
+                                                                <strong>
+
+                                                                    {
+                                                                        aiResults[
+                                                                            incident.id
+                                                                        ].triage
+                                                                            ?.priority_score
+                                                                    }
+
+                                                                    /100
+
+                                                                </strong>
+
+                                                            </div>
+
+
+                                                            <div>
+
+                                                                <small>
+                                                                    People at Risk
+                                                                </small>
+
+                                                                <strong>
+                                                                    {
+                                                                        aiResults[
+                                                                            incident.id
+                                                                        ].triage
+                                                                            ?.people_at_risk
+                                                                    }
+                                                                </strong>
+
+                                                            </div>
+
+                                                        </div>
+
+
+                                                        <p>
+                                                            {
+                                                                aiResults[
+                                                                    incident.id
                                                                 ].triage
-                                                                ?.reasoning
-                                                        }
-                                                    </p>
+                                                                    ?.reasoning
+                                                            }
+                                                        </p>
 
-                                                </div>
+                                                    </div>
 
 
-                                                {/* RESOURCE */}
+                                                    {/* RESOURCE */}
 
-                                                <div
-                                                    className="ai-section"
-                                                >
+                                                    <div
+                                                        className="ai-section"
+                                                    >
 
-                                                    <h5>
-                                                        🚑 Resource
-                                                    </h5>
+                                                        <h5>
+                                                            🚑 Resource
+                                                        </h5>
 
-                                                    <strong>
+                                                        <strong>
 
-                                                        {
-                                                            aiResults[
-                                                                incident.id
+                                                            {
+                                                                aiResults[
+                                                                    incident.id
                                                                 ].resource
-                                                                ?.selected_resource
-                                                        }
+                                                                    ?.selected_resource
+                                                            }
 
-                                                    </strong>
+                                                        </strong>
 
-                                                    <p>
+                                                        <p>
 
-                                                        {
-                                                            aiResults[
-                                                                incident.id
+                                                            {
+                                                                aiResults[
+                                                                    incident.id
                                                                 ].resource
-                                                                ?.reasoning
-                                                        }
+                                                                    ?.reasoning
+                                                            }
 
-                                                    </p>
+                                                        </p>
 
-                                                </div>
+                                                    </div>
 
 
-                                                {/* HOSPITAL */}
+                                                    {/* HOSPITAL */}
 
-                                                <div
-                                                    className="ai-section"
-                                                >
+                                                    <div
+                                                        className="ai-section"
+                                                    >
 
-                                                    <h5>
-                                                        🏥 Hospital
-                                                    </h5>
+                                                        <h5>
+                                                            🏥 Hospital
+                                                        </h5>
 
-                                                    <strong>
+                                                        <strong>
+
+                                                            {
+                                                                aiResults[
+                                                                    incident.id
+                                                                ].hospital
+                                                                    ?.selected_hospital || (
+                                                                        <span style={{ color: "#f59e0b" }}>
+                                                                            {incident.type === "INFRASTRUCTURE_FAILURE"
+                                                                                ? "Not required for infrastructure incident"
+                                                                                : "No hospital available in database / range"}
+                                                                        </span>
+                                                                    )
+                                                            }
+
+                                                        </strong>
+
+                                                        <p>
+
+                                                            {
+                                                                aiResults[
+                                                                    incident.id
+                                                                ].hospital
+                                                                    ?.reasoning || (
+                                                                        incident.type === "INFRASTRUCTURE_FAILURE"
+                                                                            ? "Hospital routing is not needed for non-medical infrastructure emergencies."
+                                                                            : "No emergency hospital records exist in database or within range of incident coordinates."
+                                                                    )
+                                                            }
+
+                                                        </p>
+
+                                                    </div>
+
+
+                                                    {/* CONFLICTS */}
+
+                                                    <div
+                                                        className="ai-section"
+                                                    >
+
+                                                        <h5>
+                                                            ! Conflicts
+                                                        </h5>
 
                                                         {
                                                             aiResults[
                                                                 incident.id
-                                                                ].hospital
-                                                                ?.selected_hospital
-                                                        }
-
-                                                    </strong>
-
-                                                    <p>
-
-                                                        {
-                                                            aiResults[
-                                                                incident.id
-                                                                ].hospital
-                                                                ?.reasoning
-                                                        }
-
-                                                    </p>
-
-                                                </div>
-
-
-                                                {/* CONFLICTS */}
-
-                                                <div
-                                                    className="ai-section"
-                                                >
-
-                                                    <h5>
-                                                        ! Conflicts
-                                                    </h5>
-
-                                                    {
-                                                        aiResults[
-                                                            incident.id
                                                             ].conflicts
-                                                            ?.length ===
-                                                        0 ? (
+                                                                ?.length ===
+                                                                0 ? (
 
-                                                            <p
-                                                                className="no-conflicts"
-                                                            >
-                                                                SUCCESS No conflicts detected
-                                                            </p>
+                                                                <p
+                                                                    className="no-conflicts"
+                                                                >
+                                                                    SUCCESS No conflicts detected
+                                                                </p>
 
-                                                        ) : (
+                                                            ) : (
 
-                                                            <ul>
+                                                                <ul>
 
-                                                                {
-                                                                    aiResults[
-                                                                        incident.id
+                                                                    {
+                                                                        aiResults[
+                                                                            incident.id
                                                                         ].conflicts
-                                                                        ?.map(
-                                                                            (
-                                                                                conflict,
-                                                                                index
-                                                                            ) => (
+                                                                            ?.map(
+                                                                                (
+                                                                                    conflict,
+                                                                                    index
+                                                                                ) => (
 
-                                                                                <li
-                                                                                    key={
-                                                                                        index
-                                                                                    }
-                                                                                >
-                                                                                    {
-                                                                                        conflict
-                                                                                    }
-                                                                                </li>
+                                                                                    <li
+                                                                                        key={
+                                                                                            index
+                                                                                        }
+                                                                                    >
+                                                                                        {
+                                                                                            conflict
+                                                                                        }
+                                                                                    </li>
 
+                                                                                )
                                                                             )
-                                                                        )
-                                                                }
+                                                                    }
 
-                                                            </ul>
-                                                        )
-                                                    }
+                                                                </ul>
+                                                            )
+                                                        }
 
-                                                </div>
+                                                    </div>
 
 
-                                                {/* =================================================
+                                                    {/* =================================================
                                                     APPROVAL
                                                 ================================================= */}
 
-                                                <div
-                                                    className="ai-section"
-                                                >
+                                                    <div
+                                                        className="ai-section"
+                                                    >
 
-                                                    <h5>
-                                                        PLAN Response Plan Decision
-                                                    </h5>
+                                                        <h5>
+                                                            PLAN Response Plan Decision
+                                                        </h5>
 
 
-                                                    {/* READY */}
+                                                        {/* READY */}
 
-                                                    {getPlanStatus(
+                                                        {getPlanStatus(
                                                             incident.id
                                                         ) ===
-                                                        "READY_FOR_APPROVAL" && (
+                                                            "READY_FOR_APPROVAL" && (
 
-                                                            <div
-                                                                style={{
-                                                                    display:
-                                                                        "flex",
-                                                                    gap:
-                                                                        "12px",
-                                                                    marginTop:
-                                                                        "15px"
-                                                                }}
-                                                            >
-
-                                                                <button
-                                                                    onClick={() =>
-                                                                        updatePlanStatus(
-                                                                            incident.id,
-                                                                            "approve"
-                                                                        )
-                                                                    }
-                                                                    disabled={
-                                                                        actionId ===
-                                                                        incident.id
-                                                                    }
+                                                                <div
                                                                     style={{
-                                                                        flex: 1,
-                                                                        padding:
-                                                                            "14px",
-                                                                        border:
-                                                                            "none",
-                                                                        borderRadius:
-                                                                            "10px",
-                                                                        background:
-                                                                            "#16a34a",
-                                                                        color:
-                                                                            "white",
-                                                                        fontWeight:
-                                                                            "700",
-                                                                        cursor:
-                                                                            "pointer"
+                                                                        display:
+                                                                            "flex",
+                                                                        gap:
+                                                                            "12px",
+                                                                        marginTop:
+                                                                            "15px"
                                                                     }}
                                                                 >
 
-                                                                    {
-                                                                        actionId ===
-                                                                        incident.id
-                                                                            ? "Processing..."
-                                                                            : "SUCCESS Approve Plan"
-                                                                    }
-
-                                                                </button>
-
-
-                                                                <button
-                                                                    onClick={() =>
-                                                                        updatePlanStatus(
-                                                                            incident.id,
-                                                                            "reject"
-                                                                        )
-                                                                    }
-                                                                    disabled={
-                                                                        actionId ===
-                                                                        incident.id
-                                                                    }
-                                                                    style={{
-                                                                        flex: 1,
-                                                                        padding:
-                                                                            "14px",
-                                                                        border:
-                                                                            "none",
-                                                                        borderRadius:
-                                                                            "10px",
-                                                                        background:
-                                                                            "#dc2626",
-                                                                        color:
-                                                                            "white",
-                                                                        fontWeight:
-                                                                            "700",
-                                                                        cursor:
-                                                                            "pointer"
-                                                                    }}
-                                                                >
-
-                                                                    {
-                                                                        actionId ===
-                                                                        incident.id
-                                                                            ? "Processing..."
-                                                                            : "ERROR Reject Plan"
-                                                                    }
-
-                                                                </button>
-
-                                                            </div>
-                                                        )}
-
-
-                                                    {/* APPROVED */}
-
-                                                    {getPlanStatus(
-                                                            incident.id
-                                                        ) ===
-                                                        "APPROVED" && (
-
-                                                            <div
-                                                                style={{
-                                                                    marginTop:
-                                                                        "15px"
-                                                                }}
-                                                            >
-
-                                                                {!dispatchedResources[
-                                                                    incident.id
-                                                                    ] ? (
-
-                                                                    <>
-
-                                                                        <div
-                                                                            style={{
-                                                                                padding:
-                                                                                    "15px",
-                                                                                borderRadius:
-                                                                                    "10px",
-                                                                                background:
-                                                                                    "rgba(22,163,74,0.12)",
-                                                                                color:
-                                                                                    "#22c55e",
-                                                                                fontWeight:
-                                                                                    "700",
-                                                                                marginBottom:
-                                                                                    "15px"
-                                                                            }}
-                                                                        >
-                                                                            SUCCESS Response plan approved and ready for dispatch.
-                                                                        </div>
-
-
-                                                                        <button
-                                                                            onClick={() =>
-                                                                                dispatchResource(
-                                                                                    incident.id
-                                                                                )
-                                                                            }
-                                                                            disabled={
-                                                                                dispatchingId ===
-                                                                                incident.id
-                                                                            }
-                                                                            style={{
-                                                                                width:
-                                                                                    "100%",
-                                                                                padding:
-                                                                                    "15px",
-                                                                                border:
-                                                                                    "none",
-                                                                                borderRadius:
-                                                                                    "10px",
-                                                                                background:
-                                                                                    "#2563eb",
-                                                                                color:
-                                                                                    "white",
-                                                                                fontWeight:
-                                                                                    "700",
-                                                                                fontSize:
-                                                                                    "16px",
-                                                                                cursor:
-                                                                                    "pointer"
-                                                                            }}
-                                                                        >
-
-                                                                            {
-                                                                                dispatchingId ===
-                                                                                incident.id
-                                                                                    ? "RES Dispatching..."
-                                                                                    : "RES Dispatch Resource"
-                                                                            }
-
-                                                                        </button>
-
-                                                                    </>
-
-                                                                ) : (
-
-                                                                    <div
+                                                                    <button
+                                                                        onClick={() =>
+                                                                            updatePlanStatus(
+                                                                                incident.id,
+                                                                                "approve"
+                                                                            )
+                                                                        }
+                                                                        disabled={
+                                                                            actionId ===
+                                                                            incident.id
+                                                                        }
                                                                         style={{
+                                                                            flex: 1,
                                                                             padding:
-                                                                                "18px",
+                                                                                "14px",
+                                                                            border:
+                                                                                "none",
                                                                             borderRadius:
                                                                                 "10px",
                                                                             background:
-                                                                                "rgba(37,99,235,0.12)",
-                                                                            border:
-                                                                                "1px solid rgba(37,99,235,0.35)"
+                                                                                "#16a34a",
+                                                                            color:
+                                                                                "white",
+                                                                            fontWeight:
+                                                                                "700",
+                                                                            cursor:
+                                                                                "pointer"
                                                                         }}
                                                                     >
 
-                                                                        <div
-                                                                            style={{
-                                                                                color:
-                                                                                    "#60a5fa",
-                                                                                fontWeight:
-                                                                                    "800",
-                                                                                fontSize:
-                                                                                    "18px",
-                                                                                marginBottom:
-                                                                                    "10px"
-                                                                            }}
-                                                                        >
-                                                                            🚑 Resource Dispatched
-                                                                        </div>
+                                                                        {
+                                                                            actionId ===
+                                                                                incident.id
+                                                                                ? "Processing..."
+                                                                                : "SUCCESS Approve Plan"
+                                                                        }
+
+                                                                    </button>
 
 
-                                                                        <div
-                                                                            style={{
-                                                                                color:
-                                                                                    "#e5e7eb",
-                                                                                lineHeight:
-                                                                                    "1.7"
-                                                                            }}
-                                                                        >
+                                                                    <button
+                                                                        onClick={() =>
+                                                                            updatePlanStatus(
+                                                                                incident.id,
+                                                                                "reject"
+                                                                            )
+                                                                        }
+                                                                        disabled={
+                                                                            actionId ===
+                                                                            incident.id
+                                                                        }
+                                                                        style={{
+                                                                            flex: 1,
+                                                                            padding:
+                                                                                "14px",
+                                                                            border:
+                                                                                "none",
+                                                                            borderRadius:
+                                                                                "10px",
+                                                                            background:
+                                                                                "#dc2626",
+                                                                            color:
+                                                                                "white",
+                                                                            fontWeight:
+                                                                                "700",
+                                                                            cursor:
+                                                                                "pointer"
+                                                                        }}
+                                                                    >
 
-                                                                            <strong>
+                                                                        {
+                                                                            actionId ===
+                                                                                incident.id
+                                                                                ? "Processing..."
+                                                                                : "ERROR Reject Plan"
+                                                                        }
 
-                                                                                {
-                                                                                    dispatchedResources[
-                                                                                        incident.id
-                                                                                        ]
-                                                                                        .resourceCode
-                                                                                }
+                                                                    </button>
 
-                                                                            </strong>
+                                                                </div>
+                                                            )}
 
-                                                                            <br />
 
-                                                                            Type:{" "}
+                                                        {/* APPROVED */}
 
-                                                                            {
-                                                                                dispatchedResources[
-                                                                                    incident.id
-                                                                                    ]
-                                                                                    .type
-                                                                            }
+                                                        {getPlanStatus(
+                                                            incident.id
+                                                        ) ===
+                                                            "APPROVED" && (
 
-                                                                            <br />
+                                                                <div
+                                                                    style={{
+                                                                        marginTop:
+                                                                            "15px"
+                                                                    }}
+                                                                >
 
-                                                                            Status:{" "}
+                                                                    {!dispatchedResources[
+                                                                        incident.id
+                                                                    ] ? (
 
-                                                                            <strong
+                                                                        <>
+
+                                                                            <div
                                                                                 style={{
+                                                                                    padding:
+                                                                                        "15px",
+                                                                                    borderRadius:
+                                                                                        "10px",
+                                                                                    background:
+                                                                                        "rgba(22,163,74,0.12)",
                                                                                     color:
-                                                                                        "#22c55e"
+                                                                                        "#22c55e",
+                                                                                    fontWeight:
+                                                                                        "700",
+                                                                                    marginBottom:
+                                                                                        "15px"
+                                                                                }}
+                                                                            >
+                                                                                SUCCESS Response plan approved and ready for dispatch.
+                                                                            </div>
+
+
+                                                                            <button
+                                                                                onClick={() =>
+                                                                                    dispatchResource(
+                                                                                        incident.id
+                                                                                    )
+                                                                                }
+                                                                                disabled={
+                                                                                    dispatchingId ===
+                                                                                    incident.id
+                                                                                }
+                                                                                style={{
+                                                                                    width:
+                                                                                        "100%",
+                                                                                    padding:
+                                                                                        "15px",
+                                                                                    border:
+                                                                                        "none",
+                                                                                    borderRadius:
+                                                                                        "10px",
+                                                                                    background:
+                                                                                        "#2563eb",
+                                                                                    color:
+                                                                                        "white",
+                                                                                    fontWeight:
+                                                                                        "700",
+                                                                                    fontSize:
+                                                                                        "16px",
+                                                                                    cursor:
+                                                                                        "pointer"
                                                                                 }}
                                                                             >
 
                                                                                 {
-                                                                                    dispatchedResources[
+                                                                                    dispatchingId ===
                                                                                         incident.id
-                                                                                        ]
-                                                                                        .status
+                                                                                        ? "RES Dispatching..."
+                                                                                        : "RES Dispatch Resource"
                                                                                 }
 
-                                                                            </strong>
+                                                                            </button>
+
+                                                                        </>
+
+                                                                    ) : (
+
+                                                                        <div
+                                                                            style={{
+                                                                                padding:
+                                                                                    "18px",
+                                                                                borderRadius:
+                                                                                    "10px",
+                                                                                background:
+                                                                                    "rgba(37,99,235,0.12)",
+                                                                                border:
+                                                                                    "1px solid rgba(37,99,235,0.35)"
+                                                                            }}
+                                                                        >
+
+                                                                            <div
+                                                                                style={{
+                                                                                    color:
+                                                                                        "#60a5fa",
+                                                                                    fontWeight:
+                                                                                        "800",
+                                                                                    fontSize:
+                                                                                        "18px",
+                                                                                    marginBottom:
+                                                                                        "10px"
+                                                                                }}
+                                                                            >
+                                                                                🚑 Resource Dispatched
+                                                                            </div>
+
+
+                                                                            <div
+                                                                                style={{
+                                                                                    color:
+                                                                                        "#e5e7eb",
+                                                                                    lineHeight:
+                                                                                        "1.7"
+                                                                                }}
+                                                                            >
+
+                                                                                <strong>
+
+                                                                                    {
+                                                                                        dispatchedResources[
+                                                                                            incident.id
+                                                                                        ]
+                                                                                            .resourceCode
+                                                                                    }
+
+                                                                                </strong>
+
+                                                                                <br />
+
+                                                                                Type:{" "}
+
+                                                                                {
+                                                                                    dispatchedResources[
+                                                                                        incident.id
+                                                                                    ]
+                                                                                        .type
+                                                                                }
+
+                                                                                <br />
+
+                                                                                Status:{" "}
+
+                                                                                <strong
+                                                                                    style={{
+                                                                                        color:
+                                                                                            "#22c55e"
+                                                                                    }}
+                                                                                >
+
+                                                                                    {
+                                                                                        dispatchedResources[
+                                                                                            incident.id
+                                                                                        ]
+                                                                                            .status
+                                                                                    }
+
+                                                                                </strong>
+
+                                                                            </div>
 
                                                                         </div>
+                                                                    )}
 
-                                                                    </div>
-                                                                )}
-
-                                                            </div>
-                                                        )}
+                                                                </div>
+                                                            )}
 
 
-                                                    {/* REJECTED */}
+                                                        {/* DISPATCHED — show Complete button */}
 
-                                                    {getPlanStatus(
+                                                        {getPlanStatus(
                                                             incident.id
                                                         ) ===
-                                                        "REJECTED" && (
+                                                            "DISPATCHED" && (
 
-                                                            <div
-                                                                style={{
-                                                                    marginTop:
-                                                                        "15px",
-                                                                    padding:
-                                                                        "15px",
-                                                                    borderRadius:
-                                                                        "10px",
-                                                                    background:
-                                                                        "rgba(220,38,38,0.12)",
-                                                                    color:
-                                                                        "#ef4444",
-                                                                    fontWeight:
-                                                                        "700"
-                                                                }}
-                                                            >
+                                                                <div
+                                                                    style={{
+                                                                        marginTop:
+                                                                            "15px"
+                                                                    }}
+                                                                >
+                                                                    <button
+                                                                        onClick={() =>
+                                                                            completeResponse(
+                                                                                incident.id
+                                                                            )
+                                                                        }
+                                                                        disabled={
+                                                                            completingId ===
+                                                                            incident.id
+                                                                        }
+                                                                        style={{
+                                                                            width: "100%",
+                                                                            padding: "14px",
+                                                                            border: "none",
+                                                                            borderRadius: "10px",
+                                                                            background: "#6366f1",
+                                                                            color: "white",
+                                                                            fontWeight: "700",
+                                                                            fontSize: "15px",
+                                                                            cursor: completingId === incident.id ? "not-allowed" : "pointer",
+                                                                            opacity: completingId === incident.id ? 0.7 : 1
+                                                                        }}
+                                                                    >
+                                                                        {
+                                                                            completingId === incident.id
+                                                                                ? "Completing..."
+                                                                                : "✅ Mark Response as Completed"
+                                                                        }
+                                                                    </button>
+                                                                </div>
+                                                            )}
 
-                                                                ERROR Response plan rejected.
 
-                                                            </div>
-                                                        )}
+                                                        {/* REJECTED */}
+
+                                                        {getPlanStatus(
+                                                            incident.id
+                                                        ) ===
+                                                            "REJECTED" && (
+
+                                                                <div
+                                                                    style={{
+                                                                        marginTop:
+                                                                            "15px",
+                                                                        padding:
+                                                                            "15px",
+                                                                        borderRadius:
+                                                                            "10px",
+                                                                        background:
+                                                                            "rgba(220,38,38,0.12)",
+                                                                        color:
+                                                                            "#ef4444",
+                                                                        fontWeight:
+                                                                            "700"
+                                                                    }}
+                                                                >
+
+                                                                    ERROR Response plan rejected.
+
+                                                                </div>
+                                                            )}
+
+                                                    </div>
 
                                                 </div>
-
-                                            </div>
-                                        )}
+                                            )}
 
                                     </article>
                                 )
@@ -3017,4 +3182,5 @@ export default function AdminPage() {
         </main>
     );
 }
+
 

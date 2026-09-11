@@ -55,7 +55,7 @@ public class SecurityConfig {
                 // CORS
                 // =================================================
 
-                .cors(cors -> {})
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
                 // JWT authentication does not use CSRF tokens
                 .csrf(csrf -> csrf.disable())
